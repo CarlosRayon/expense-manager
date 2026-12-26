@@ -7,6 +7,7 @@ Calcula las cuentas del mes de una pareja a partir de una nota de Google Keep.
 ```bash
 npm install
 cp .env.example .env.local # y rellena los valores
+npm run db:migrate
 npm run dev
 ```
 

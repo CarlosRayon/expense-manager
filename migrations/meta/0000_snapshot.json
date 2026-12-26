@@ -1,0 +1,173 @@
+{
+  "id": "36497ee9-3158-46ba-a798-edaafad683c3",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.expenses": {
+      "name": "expenses",
+      "schema": "",
+      "columns": {
+        "month": {
+          "name": "month",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person": {
+          "name": "person",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_cents": {
+          "name": "amount_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "comment": {
+          "name": "comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "expenses_month_monthly_accounts_month_fk": {
+          "name": "expenses_month_monthly_accounts_month_fk",
+          "tableFrom": "expenses",
+          "tableTo": "monthly_accounts",
+          "columnsFrom": [
+            "month"
+          ],
+          "columnsTo": [
+            "month"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "expenses_month_position_pk": {
+          "name": "expenses_month_position_pk",
+          "columns": [
+            "month",
+            "position"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "person_is_known": {
+          "name": "person_is_known",
+          "value": "\"expenses\".\"person\" in ('carlos', 'ines')"
+        },
+        "amount_is_not_zero": {
+          "name": "amount_is_not_zero",
+          "value": "\"expenses\".\"amount_cents\" <> 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.monthly_accounts": {
+      "name": "monthly_accounts",
+      "schema": "",
+      "columns": {
+        "month": {
+          "name": "month",
+          "type": "date",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paid_from": {
+          "name": "paid_from",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paid_cents": {
+          "name": "paid_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paid_at": {
+          "name": "paid_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "first_day_of_month": {
+          "name": "first_day_of_month",
+          "value": "extract(day from \"monthly_accounts\".\"month\") = 1"
+        },
+        "payment_is_complete": {
+          "name": "payment_is_complete",
+          "value": "num_nulls(\"monthly_accounts\".\"paid_from\", \"monthly_accounts\".\"paid_cents\", \"monthly_accounts\".\"paid_at\") in (0, 3)"
+        },
+        "payment_is_positive": {
+          "name": "payment_is_positive",
+          "value": "\"monthly_accounts\".\"paid_cents\" > 0"
+        },
+        "payer_is_known": {
+          "name": "payer_is_known",
+          "value": "\"monthly_accounts\".\"paid_from\" in ('carlos', 'ines')"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

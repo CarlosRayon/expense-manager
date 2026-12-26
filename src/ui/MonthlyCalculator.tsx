@@ -5,6 +5,7 @@ import {
   calculateBalance,
   type CalculatedBalance,
 } from '@/modules/expenses/application/calculateBalance'
+import type { SavedMonth } from '@/modules/expenses/application/ListMonths'
 import type { CategoryId } from '@/modules/expenses/domain/Category'
 import {
   emptySheet,
@@ -14,13 +15,28 @@ import type { PersonId } from '@/modules/expenses/domain/Person'
 import ExpenseForm from '@/ui/ExpenseForm'
 import KeepImporter from '@/ui/KeepImporter'
 import Results from '@/ui/Results'
+import SaveMonth from '@/ui/SaveMonth'
 
-export default function MonthlyCalculator() {
-  const [sheet, setSheet] = useState(emptySheet)
-  const [result, setResult] = useState<CalculatedBalance | null>(null)
+interface MonthlyCalculatorProps {
+  /** A saved month to look at or correct. */
+  opened?: SavedMonth
+  /** Months that can be chosen when saving. */
+  months: string[]
+}
 
-  const handleImport = (imported: ExpenseSheet) => {
+export default function MonthlyCalculator({
+  opened,
+  months,
+}: MonthlyCalculatorProps) {
+  const [sheet, setSheet] = useState(opened?.sheet ?? emptySheet)
+  const [note, setNote] = useState(opened?.note ?? null)
+  const [result, setResult] = useState<CalculatedBalance | null>(() =>
+    opened ? calculateBalance(opened.sheet) : null
+  )
+
+  const handleImport = (imported: ExpenseSheet, importedNote: string) => {
     setSheet(imported)
+    setNote(importedNote)
     setResult(null)
   }
 
@@ -58,6 +74,12 @@ export default function MonthlyCalculator() {
       {result && (
         <div id="results-container">
           <Results balance={result.balance} issues={result.issues} />
+          <SaveMonth
+            sheet={sheet}
+            note={note}
+            months={months}
+            openedMonth={opened?.month}
+          />
         </div>
       )}
     </>

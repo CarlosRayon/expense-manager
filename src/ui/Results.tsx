@@ -4,7 +4,7 @@ import type { SheetIssue } from '@/modules/expenses/application/calculateBalance
 import { CATEGORIES } from '@/modules/expenses/domain/Category'
 import type { Money } from '@/modules/expenses/domain/Money'
 import type { MonthlyBalance } from '@/modules/expenses/domain/MonthlyBalance'
-import { PEOPLE, type PersonId } from '@/modules/expenses/domain/Person'
+import { formatCents, nameOf } from '@/ui/format'
 import IssueList from '@/ui/IssueList'
 
 interface ResultsProps {
@@ -12,13 +12,7 @@ interface ResultsProps {
   issues: SheetIssue[]
 }
 
-const euros = new Intl.NumberFormat('es-ES', {
-  style: 'currency',
-  currency: 'EUR',
-})
-const formatCurrency = (amount: Money) => euros.format(amount.toEuros())
-
-const nameOf = (id: PersonId) => PEOPLE.find((person) => person.id === id)?.name
+const formatCurrency = (amount: Money) => formatCents(amount.cents)
 
 export default function Results({ balance, issues }: ResultsProps) {
   const { settlement } = balance

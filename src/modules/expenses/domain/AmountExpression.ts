@@ -6,9 +6,16 @@ export interface AmountIssue {
   text: string
 }
 
+export interface WrittenAmount {
+  /** Refunds are negative. */
+  amount: Money
+  /** Words next to the amount: "cena" in "20€ (cena)". */
+  comment: string | null
+}
+
 export interface AmountExpression {
-  /** One amount per expense. Refunds are negative. */
-  amounts: Money[]
+  /** One per expense. */
+  amounts: WrittenAmount[]
   issues: AmountIssue[]
 }
 
@@ -21,7 +28,7 @@ const WITH_THOUSANDS = /^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d{1,2})?$/
  * Anything doubtful is reported as an issue instead of being dropped.
  */
 export function parseAmountExpression(text: string): AmountExpression {
-  const amounts: Money[] = []
+  const amounts: WrittenAmount[] = []
   const issues: AmountIssue[] = []
 
   for (const term of splitTerms(text)) {
@@ -29,10 +36,13 @@ export function parseAmountExpression(text: string): AmountExpression {
     const written = term.replace(MINUS, '').trim()
     if (!/[\p{L}\d]/u.test(written)) continue
 
-    const numbers = written
-      .split(/[\s€()]+/)
+    const words = written.split(/[\s€()]+/)
+    const numbers = words
       .filter((word) => /\d/.test(word))
       .map((word) => parseNumber(word.replace(/^[.,:;]+|[.,:;]+$/g, '')))
+    const comment = words
+      .filter((word) => /^\D*\p{L}\D*$/u.test(word))
+      .join(' ')
 
     if (numbers.length === 0 || numbers.includes(null)) {
       issues.push({
@@ -45,9 +55,10 @@ export function parseAmountExpression(text: string): AmountExpression {
       issues.push({ kind: 'missing-plus', text: written })
     }
     numbers.forEach((cents, index) =>
-      amounts.push(
-        Money.fromCents(isNegative && index === 0 ? -cents! : cents!)
-      )
+      amounts.push({
+        amount: Money.fromCents(isNegative && index === 0 ? -cents! : cents!),
+        comment: (index === 0 && comment) || null,
+      })
     )
   }
 
@@ -77,5 +88,21 @@ function parseNumber(text: string): number | null {
   } else {
     return null
   }
-  return Math.round(Number(normalized) * 100)
+  const cents = Math.round(Number(normalized) * 100)
+  return Number.isSafeInteger(cents) ? cents : null
+}
+
+/** Writes amounts back in a form that parseAmountExpression understands. */
+export function formatAmountExpression(amounts: WrittenAmount[]): string {
+  return amounts.reduce((text, { amount, comment }) => {
+    const isNegative = amount.cents < 0
+    const euros = Math.abs(amount.toEuros())
+    const number = Number.isInteger(euros)
+      ? String(euros)
+      : euros.toFixed(2).replace('.', ',')
+    const written = `${number}€${comment ? ` (${comment})` : ''}`
+
+    if (!text) return isNegative ? `-${written}` : written
+    return `${text} ${isNegative ? '-' : '+'} ${written}`
+  }, '')
 }

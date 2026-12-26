@@ -23,6 +23,9 @@ const outside = [
   'react',
   'node:*',
   'jose',
+  'drizzle-orm',
+  'drizzle-orm/*',
+  'pg',
   '@/app/*',
   '@/ui/*',
 ]

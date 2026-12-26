@@ -1,7 +1,7 @@
 # expense-manager
 
 Cuentas mensuales de una pareja a partir de una nota de Google Keep. Next.js en
-Vercel, con Neon previsto para guardar datos. La interfaz está en español.
+Vercel y Postgres en Neon. La interfaz está en español.
 
 ## Arquitectura: DDD y hexagonal
 
@@ -19,6 +19,23 @@ src/app, src/ui, src/proxy.ts          entrega (Next.js y React)
 - Al leer una nota nada se descarta en silencio: lo dudoso se avisa (`issues`).
 - Todas las rutas son privadas por defecto (`src/proxy.ts`). Además, cada página,
   server action y route handler privado debe llamar a `requireSession()`.
+
+## Datos
+
+- Solo se guardan hechos (gastos, nota, pagos). Totales, medias y deudas se calculan.
+- Esquema en `infrastructure/postgres/schema.ts`. Tras cambiarlo:
+  `npm run db:generate -- --name <cambio>` y sube también `migrations/`.
+- Vercel aplica las migraciones antes de cada build (`vercel-build`), así que
+  deben ser compatibles con la versión que aún está publicada.
+
+## Ramas
+
+| Git                  | Vercel     | Neon                  |
+| -------------------- | ---------- | --------------------- |
+| `main`               | Production | `main` (datos reales) |
+| `develop` y el resto | Preview    | `develop` (pruebas)   |
+
+Los cambios van por pull request a `develop`, se prueban ahí y pasan a `main`.
 
 ## Comprobaciones
 

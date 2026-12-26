@@ -26,7 +26,7 @@ export function calculateBalance(sheet: ExpenseSheet): CalculatedBalance {
     issues.push(
       ...expression.issues.map((issue) => ({ ...issue, person, category }))
     )
-    return Money.sum(expression.amounts)
+    return Money.sum(expression.amounts.map(({ amount }) => amount))
   }
 
   const balance = balanceMonth(

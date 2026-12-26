@@ -8,7 +8,7 @@ import { parseKeepNote } from './domain/KeepNote'
 const read = (text: string) => {
   const { amounts, issues } = parseAmountExpression(text)
   return {
-    euros: amounts.map((amount) => amount.toEuros()),
+    euros: amounts.map(({ amount }) => amount.toEuros()),
     issues: issues.map((issue) => `${issue.kind}: ${issue.text}`),
   }
 }

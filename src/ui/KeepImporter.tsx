@@ -9,7 +9,7 @@ import type { ExpenseSheet } from '@/modules/expenses/domain/ExpenseSheet'
 import IssueList from '@/ui/IssueList'
 
 interface KeepImporterProps {
-  onImport: (sheet: ExpenseSheet) => void
+  onImport: (sheet: ExpenseSheet, note: string) => void
 }
 
 export default function KeepImporter({ onImport }: KeepImporterProps) {
@@ -20,7 +20,7 @@ export default function KeepImporter({ onImport }: KeepImporterProps) {
     if (!text.trim()) return
 
     const imported = importKeepNote(text)
-    onImport(imported.sheet)
+    onImport(imported.sheet, text)
     setIssues(imported.issues)
     // Keep the note at hand when there is something to correct in it.
     if (imported.issues.length === 0) setText('')
