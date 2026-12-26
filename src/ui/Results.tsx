@@ -56,7 +56,7 @@ export default function Results({ report, categories }: ResultsProps) {
         <h3 className="mb-4 text-2xl font-semibold text-gray-700">
           Balance por Concepto
         </h3>
-        <ul className="divide-y divide-gray-200 space-y-2">
+        <ul className="space-y-2 divide-y divide-gray-200">
           {categories.map((category) => {
             const catData = report.categoryBalances[category.id]
             if (!catData) return null
