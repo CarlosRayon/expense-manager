@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LogIn } from './application/LogIn'
+import { RenewSession } from './application/RenewSession'
 import { VerifySession } from './application/VerifySession'
 import { AuthNotConfigured, readAuthConfig } from './infrastructure/authConfig'
 import { JwtSessionTokens } from './infrastructure/JwtSessionTokens'
@@ -23,6 +24,7 @@ function setup(overrides: Partial<typeof env> = {}) {
       clock
     ),
     verifySession: new VerifySession(tokens, clock),
+    renewSession: new RenewSession(tokens, clock),
   }
 }
 
@@ -59,6 +61,16 @@ describe('auth', () => {
     expect(await verifySession.execute(token)).toBe(true)
     clock.time += 1000
     expect(await verifySession.execute(token)).toBe(false)
+  })
+
+  it('stays open while it is used, but does not come back once expired', async () => {
+    const { clock, logIn, renewSession, verifySession } = setup()
+    const token = await tokenFrom(logIn)
+    clock.time += 20 * DAY
+    const renewed = await renewSession.execute(token)
+    clock.time += 20 * DAY
+    expect(await verifySession.execute(renewed!.token)).toBe(true)
+    expect(await renewSession.execute(token)).toBeNull()
   })
 
   it('rejects forged tokens', async () => {

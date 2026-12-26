@@ -3,10 +3,7 @@
 import { redirect } from 'next/navigation'
 import { AuthNotConfigured } from '@/modules/auth/infrastructure/authConfig'
 import { authUseCases } from '@/modules/auth/infrastructure/container'
-import {
-  clearSession,
-  saveSession,
-} from '@/modules/auth/infrastructure/next/session'
+import { saveSession } from '@/modules/auth/infrastructure/next/session'
 
 export interface LogInState {
   error?: string
@@ -30,9 +27,4 @@ export async function logIn(
   }
 
   redirect('/')
-}
-
-export async function logOut() {
-  await clearSession()
-  redirect('/login')
 }

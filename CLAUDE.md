@@ -1,7 +1,8 @@
 # expense-manager
 
-Cuentas mensuales de una pareja a partir de una nota de Google Keep. Next.js en
-Vercel y Postgres en Neon. La interfaz está en español.
+Gastos compartidos de una pareja, apuntados día a día y saldados cada mes. Es una
+PWA que funciona sin conexión. Next.js en Vercel y Postgres en Neon. La interfaz
+está en español.
 
 ## Arquitectura: DDD y hexagonal
 
@@ -17,8 +18,27 @@ src/app, src/ui, src/proxy.ts          entrega (Next.js y React)
 - Las dependencias apuntan hacia dentro; ESLint lo comprueba.
 - El dinero se maneja con `Money` (céntimos enteros), nunca con decimales.
 - Al leer una nota nada se descarta en silencio: lo dudoso se avisa (`issues`).
-- Todas las rutas son privadas por defecto (`src/proxy.ts`). Además, cada página,
-  server action y route handler privado debe llamar a `requireSession()`.
+- Todas las rutas son privadas por defecto (`src/proxy.ts`). Además, cada página y
+  server action privada llama a `requireSession()`, y cada route handler se
+  envuelve con `privateRoute()`.
+
+## Sincronización
+
+Cada dispositivo tiene su copia (`DeviceLedger`, en IndexedDB) y una cola de
+cambios. La interfaz solo lee y escribe ahí, con `useLedger()`; `SyncDevice`
+envía la cola y recibe la foto completa del servidor.
+
+- La unidad es el gasto, nunca el mes. Su `id` se crea en el dispositivo, así que
+  reintentar no duplica. No añadas nada que sustituya varios gastos de golpe.
+- `applyChange` decide en el servidor: un cambio sobre una revisión que el
+  dispositivo no había visto es un conflicto y lo resuelve el usuario.
+- Los borrados se marcan (`is_deleted`), no se eliminan.
+- Pagar un mes exige conexión y que la deuda sea la que se ve en pantalla.
+- Una app instalada puede ir varias versiones por detrás: `/api/*` y
+  `ledgerData.ts` deben seguir entendiendo lo que enviaban las anteriores. Desde
+  las páginas privadas usa route handlers, no server actions.
+- La página `/` se guarda en el dispositivo (`src/app/sw.ts`): nunca debe llevar
+  datos dentro. Lo que dependa de la fecha o del dispositivo se calcula en él.
 
 ## Diseño
 
@@ -30,7 +50,7 @@ src/app, src/ui, src/proxy.ts          entrega (Next.js y React)
 
 ## Datos
 
-- Solo se guardan hechos (gastos, nota, pagos). Totales, medias y deudas se calculan.
+- Solo se guardan hechos (gastos y pagos). Totales, medias y deudas se calculan.
 - Esquema en `infrastructure/postgres/schema.ts`. Tras cambiarlo:
   `npm run db:generate -- --name <cambio>` y sube también `migrations/`.
 - Vercel aplica las migraciones antes de cada build (`vercel-build`), así que

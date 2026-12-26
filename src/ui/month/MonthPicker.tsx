@@ -1,19 +1,15 @@
 'use client'
 
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { Month } from '@/modules/expenses/domain/Month'
+import type { MonthlyAccount } from '@/modules/expenses/domain/MonthlyAccount'
 import { formatMonthName } from '@/ui/format'
-
-export interface MonthStatus {
-  month: string
-  /** Someone still owes money. */
-  isPending: boolean
-}
 
 interface MonthPickerProps {
   month: string
   currentMonth: string
-  savedMonths: MonthStatus[]
-  onSelect: (month: string) => void
+  accounts: MonthlyAccount[]
+  onSelect: (month: Month) => void
 }
 
 const PAST_YEARS = 2
@@ -24,22 +20,18 @@ const MONTH_NUMBERS = Array.from({ length: 12 }, (_, index) =>
 export default function MonthPicker({
   month,
   currentMonth,
-  savedMonths,
+  accounts,
   onSelect,
 }: MonthPickerProps) {
   const [year, number] = month.split('-')
-  const statuses = new Map(
-    savedMonths.map(({ month, isPending }) => [month, isPending])
-  )
-
   const describe = (option: string) => {
-    const isPending = statuses.get(option)
-    if (isPending === undefined) return formatMonthName(option)
-    return `${formatMonthName(option)} · ${isPending ? 'pendiente' : 'saldado'}`
+    const account = accounts.find(({ month }) => month.toString() === option)
+    if (!account) return formatMonthName(option)
+    return `${formatMonthName(option)} · ${account.outstanding() ? 'pendiente' : 'saldado'}`
   }
-  const selectYear = (selected: string) => {
-    const target = `${selected}-${number}`
-    onSelect(target > currentMonth ? currentMonth : target)
+  const select = (target: string) => {
+    const chosen = Month.parse(target > currentMonth ? currentMonth : target)
+    if (chosen) onSelect(chosen)
   }
 
   return (
@@ -47,12 +39,12 @@ export default function MonthPicker({
       <ArrowButton
         label="Mes anterior"
         icon={ChevronLeft}
-        onClick={() => onSelect(shift(month, -1))}
+        onClick={() => select(shift(month, -1))}
       />
       <select
         aria-label="Mes"
         value={month}
-        onChange={(event) => onSelect(event.target.value)}
+        onChange={(event) => select(event.target.value)}
         className="border-line bg-surface h-11 min-w-0 flex-1 rounded-xl border px-3 text-base font-semibold sm:flex-none"
       >
         {MONTH_NUMBERS.map((option) => `${year}-${option}`).map((option) => (
@@ -64,10 +56,10 @@ export default function MonthPicker({
       <select
         aria-label="Año"
         value={year}
-        onChange={(event) => selectYear(event.target.value)}
+        onChange={(event) => select(`${event.target.value}-${number}`)}
         className="border-line bg-surface h-11 rounded-xl border px-3 text-base font-semibold"
       >
-        {selectableYears(year, currentMonth, savedMonths).map((option) => (
+        {selectableYears(year, currentMonth, accounts).map((option) => (
           <option key={option}>{option}</option>
         ))}
       </select>
@@ -75,7 +67,7 @@ export default function MonthPicker({
         label="Mes siguiente"
         icon={ChevronRight}
         disabled={month >= currentMonth}
-        onClick={() => onSelect(shift(month, 1))}
+        onClick={() => select(shift(month, 1))}
       />
     </div>
   )
@@ -102,17 +94,17 @@ function ArrowButton({
   )
 }
 
-/** Newest first, back to the oldest saved month. */
+/** Newest first, back to the oldest month with expenses. */
 function selectableYears(
   selected: string,
   currentMonth: string,
-  savedMonths: MonthStatus[]
+  accounts: MonthlyAccount[]
 ): number[] {
   const last = Number(currentMonth.slice(0, 4))
   const first = Math.min(
     last - PAST_YEARS,
     Number(selected),
-    ...savedMonths.map(({ month }) => Number(month.slice(0, 4)))
+    ...accounts.map(({ month }) => month.year)
   )
   return Array.from({ length: last - first + 1 }, (_, index) => last - index)
 }

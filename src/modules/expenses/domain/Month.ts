@@ -11,18 +11,9 @@ export class Month {
     return year ? new Month(Number(year), Number(number)) : null
   }
 
+  /** The month in the calendar of the device, not in UTC. */
   static of(date: Date): Month {
-    return new Month(date.getUTCFullYear(), date.getUTCMonth() + 1)
-  }
-
-  isAfter(other: Month): boolean {
-    return this.toString() > other.toString()
-  }
-
-  previous(): Month {
-    return this.number === 1
-      ? new Month(this.year - 1, 12)
-      : new Month(this.year, this.number - 1)
+    return new Month(date.getFullYear(), date.getMonth() + 1)
   }
 
   toString(): string {

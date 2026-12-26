@@ -1,0 +1,61 @@
+import { type Expense, isSameExpense } from './Expense'
+
+/** An expense as the server keeps it. */
+export interface VersionedExpense {
+  expense: Expense
+  /** Goes up by one with every change. */
+  revision: number
+  /** Deleted expenses are kept, so late changes to them are noticed. */
+  isDeleted: boolean
+}
+
+/** What a device wants an expense to be. */
+export interface ExpenseChange {
+  expense: Expense
+  isDeleted: boolean
+  /** The revision that was on screen when it was changed. 0 when created. */
+  baseRevision: number
+}
+
+export interface ChangeResult {
+  /** conflict: someone else changed it first, so nothing was touched. */
+  status: 'applied' | 'conflict'
+  current: VersionedExpense
+}
+
+/**
+ * Decides what to do with a change that may arrive days late or twice.
+ * It never overwrites something the device had not seen.
+ */
+export function applyChange(
+  current: VersionedExpense | undefined,
+  { expense, isDeleted, baseRevision }: ExpenseChange
+): ChangeResult {
+  if (!current) {
+    return { status: 'applied', current: { expense, isDeleted, revision: 1 } }
+  }
+
+  // It had already arrived, but the answer never reached the device.
+  if (isSameChange(current, { expense, isDeleted })) {
+    return { status: 'applied', current }
+  }
+
+  // Same, but corrected on the device since. Nobody else has touched it.
+  const isOwnCreation = baseRevision === 0 && current.revision === 1
+  if (baseRevision !== current.revision && !isOwnCreation) {
+    return { status: 'conflict', current }
+  }
+  return {
+    status: 'applied',
+    current: { expense, isDeleted, revision: current.revision + 1 },
+  }
+}
+
+type Content = Pick<ExpenseChange, 'expense' | 'isDeleted'>
+
+export function isSameChange(one: Content, other: Content): boolean {
+  return (
+    one.isDeleted === other.isDeleted &&
+    isSameExpense(one.expense, other.expense)
+  )
+}

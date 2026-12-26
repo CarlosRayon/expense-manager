@@ -1,13 +1,9 @@
-import {
-  formatAmountExpression,
-  parseAmountExpression,
-} from './AmountExpression'
-import { CATEGORIES, type CategoryId } from './Category'
-import { emptySheet, type ExpenseSheet } from './ExpenseSheet'
+import type { CategoryId } from './Category'
 import type { Money } from './Money'
-import { PEOPLE, type PersonId } from './Person'
+import type { Month } from './Month'
+import type { PersonId } from './Person'
 
-export interface Expense {
+export interface ExpenseDraft {
   person: PersonId
   category: CategoryId
   /** Negative for refunds, never zero. */
@@ -15,28 +11,24 @@ export interface Expense {
   comment: string | null
 }
 
-export function expensesFromSheet(sheet: ExpenseSheet): Expense[] {
-  return CATEGORIES.flatMap(({ id: category }) =>
-    PEOPLE.flatMap(({ id: person }) =>
-      parseAmountExpression(sheet[person][category] ?? '')
-        .amounts.filter(({ amount }) => amount.cents !== 0)
-        .map((written) => ({ person, category, ...written }))
-    )
-  )
+export interface Expense extends ExpenseDraft {
+  /** Created on the device, so it is unique without asking the server. */
+  id: string
+  month: Month
+  /** Day of the month. Null when it comes from a note, which has no days. */
+  day: number | null
+  /** When it was written down. */
+  createdAt: Date
 }
 
-export function sheetFromExpenses(expenses: readonly Expense[]): ExpenseSheet {
-  const sheet = emptySheet()
-  for (const { id: person } of PEOPLE) {
-    for (const { id: category } of CATEGORIES) {
-      const text = formatAmountExpression(
-        expenses.filter(
-          (expense) =>
-            expense.person === person && expense.category === category
-        )
-      )
-      if (text) sheet[person][category] = text
-    }
-  }
-  return sheet
+export function isSameExpense(one: Expense, other: Expense): boolean {
+  return (
+    one.id === other.id &&
+    one.month.toString() === other.month.toString() &&
+    one.day === other.day &&
+    one.person === other.person &&
+    one.category === other.category &&
+    one.amount.cents === other.amount.cents &&
+    one.comment === other.comment
+  )
 }

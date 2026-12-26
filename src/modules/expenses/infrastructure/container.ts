@@ -2,18 +2,16 @@ import 'server-only'
 
 import { database } from '@/modules/shared/infrastructure/database'
 import { SystemClock } from '@/modules/shared/infrastructure/SystemClock'
-import { ListMonths } from '../application/ListMonths'
-import { SaveMonth } from '../application/SaveMonth'
 import { SettleMonth } from '../application/SettleMonth'
-import { PostgresMonthlyAccounts } from './postgres/PostgresMonthlyAccounts'
+import { SyncLedger } from '../application/SyncLedger'
+import { PostgresLedger } from './postgres/PostgresLedger'
 
-/** Composition root: the only place that chooses the expenses adapters. */
+/** Composition root: the only place that chooses the server adapters. */
 export function expensesUseCases() {
-  const accounts = new PostgresMonthlyAccounts(database())
+  const ledger = new PostgresLedger(database())
 
   return {
-    listMonths: new ListMonths(accounts),
-    saveMonth: new SaveMonth(accounts),
-    settleMonth: new SettleMonth(accounts, new SystemClock()),
+    syncLedger: new SyncLedger(ledger),
+    settleMonth: new SettleMonth(ledger, new SystemClock()),
   }
 }

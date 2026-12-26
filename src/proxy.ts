@@ -4,16 +4,21 @@ import {
   SESSION_COOKIE,
 } from '@/modules/auth/infrastructure/next/session'
 
-/** Every route is private unless it is excluded here. */
+/** Every route is private unless it is excluded here or in the matcher. */
 export async function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname === '/login') return NextResponse.next()
+  const { pathname } = request.nextUrl
+  if (pathname === '/login') return NextResponse.next()
 
   if (await isValidToken(request.cookies.get(SESSION_COOKIE)?.value)) {
     return NextResponse.next()
   }
-  return NextResponse.redirect(new URL('/login', request.url))
+  return pathname.startsWith('/api/')
+    ? new NextResponse(null, { status: 401 })
+    : NextResponse.redirect(new URL('/login', request.url))
 }
 
 export const config = {
-  matcher: '/((?!_next/static/|_next/image|favicon\\.ico$).*)',
+  // Only the files of the app itself are public. None of them has any data.
+  matcher:
+    '/((?!_next/static/|_next/image|serwist/|icons/|manifest\\.webmanifest$|(?:icon\\.svg|apple-icon\\.png)$).*)',
 }

@@ -1,13 +1,14 @@
 import { sql } from 'drizzle-orm'
 import {
   bigint,
+  boolean,
   check,
   date,
   integer,
   pgTable,
-  primaryKey,
   text,
   timestamp,
+  uuid,
 } from 'drizzle-orm/pg-core'
 import type { CategoryId } from '../../domain/Category'
 import type { PersonId } from '../../domain/Person'
@@ -17,6 +18,7 @@ export const monthlyAccounts = pgTable(
   {
     /** First day of the month. */
     month: date().primaryKey(),
+    /** Not used any more, like the position of the expenses. */
     note: text(),
     paidFrom: text('paid_from').$type<PersonId>(),
     paidCents: bigint('paid_cents', { mode: 'number' }),
@@ -42,19 +44,31 @@ export const monthlyAccounts = pgTable(
 export const expenses = pgTable(
   'expenses',
   {
-    month: date()
-      .notNull()
-      .references(() => monthlyAccounts.month, { onDelete: 'cascade' }),
-    /** Order inside the month. */
-    position: integer().notNull(),
+    id: uuid().primaryKey().defaultRandom(),
+    /** First day of the month. */
+    month: date().notNull(),
+    /** Day of the month. Null when it comes from a note. */
+    day: integer(),
     person: text().$type<PersonId>().notNull(),
     category: text().$type<CategoryId>().notNull(),
     amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
     comment: text(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    /** Goes up by one with every change, to notice conflicts. */
+    revision: integer().notNull().default(1),
+    isDeleted: boolean('is_deleted').notNull().default(false),
+    /** Not used any more. Remove it once no published version writes it. */
+    position: integer(),
   },
   (table) => [
-    primaryKey({ columns: [table.month, table.position] }),
+    check(
+      'expense_first_day_of_month',
+      sql`extract(day from ${table.month}) = 1`
+    ),
     check('person_is_known', sql`${table.person} in ('carlos', 'ines')`),
+    check('day_is_valid', sql`${table.day} between 1 and 31`),
     check('amount_is_not_zero', sql`${table.amountCents} <> 0`),
   ]
 )

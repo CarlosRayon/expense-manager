@@ -1,28 +1,48 @@
-import { Check, CircleDashed, Clock, Undo2 } from 'lucide-react'
-import type { SavedMonth } from '@/modules/expenses/application/ListMonths'
-import type { MonthlyBalance } from '@/modules/expenses/domain/MonthlyBalance'
+'use client'
+
+import { Check, Clock, Undo2 } from 'lucide-react'
+import { useState } from 'react'
+import type { SettleResult } from '@/modules/expenses/application/SettleFromDevice'
+import type { MonthlyAccount } from '@/modules/expenses/domain/MonthlyAccount'
 import { PEOPLE } from '@/modules/expenses/domain/Person'
 import { formatCents, nameOf } from '@/ui/format'
-import { currentDebt } from './debt'
+import { useLedger } from '@/ui/ledger/LedgerProvider'
 import SplitBar, { PERSON_FILL } from './SplitBar'
 
-interface MonthSummaryProps {
-  balance: MonthlyBalance
-  saved: SavedMonth | null
-  hasChanges: boolean
-  isPending: boolean
-  onSettle: (isPaid: boolean) => void
+const PROBLEMS: Record<Exclude<SettleResult, 'done'>, string> = {
+  changed:
+    'Acaban de llegar cambios y el importe ya no es el mismo. Revísalo y vuelve a intentarlo.',
+  offline: 'Para esto hace falta conexión. Inténtalo cuando la tengas.',
+  'logged-out': 'Tu sesión ha caducado. Vuelve a entrar.',
+  failed: 'No se ha podido guardar el pago. Inténtalo de nuevo.',
 }
 
-export default function MonthSummary({
-  balance,
-  saved,
-  hasChanges,
-  isPending,
-  onSettle,
-}: MonthSummaryProps) {
-  const payment = saved?.payment ?? null
-  const debt = currentDebt(balance, payment)
+export default function MonthSummary({ account }: { account: MonthlyAccount }) {
+  const { settle, sync } = useLedger()
+  const [isPending, setIsPending] = useState(false)
+  const [problem, setProblem] = useState<keyof typeof PROBLEMS | null>(null)
+
+  const { month, payment } = account
+  const balance = account.balance()
+  const debt = account.outstanding()
+
+  // The connection may be back, or the other person may have just paid.
+  const isStillTrue =
+    problem !== null &&
+    (problem !== 'offline' || sync === 'offline') &&
+    (problem !== 'changed' || debt !== null)
+
+  const handleSettle = async () => {
+    setIsPending(true)
+    setProblem(null)
+    const isPaid = debt !== null
+    const result = await settle({ month, isPaid, expected: debt }).catch(
+      () => 'failed' as const
+    )
+    setIsPending(false)
+    if (result !== 'done') setProblem(result)
+  }
+
   const total = balance.total.cents
   const positiveTotal = PEOPLE.reduce(
     (sum, { id }) => sum + Math.max(balance.paid[id].cents, 0),
@@ -35,10 +55,7 @@ export default function MonthSummary({
       className="card grid gap-8 p-6 md:grid-cols-2 md:p-8"
     >
       <div className="flex flex-col items-start">
-        <StatusPill
-          isSaved={saved !== null && !hasChanges}
-          isSettled={debt === null}
-        />
+        {(debt || payment) && <StatusPill isSettled={debt === null} />}
         <p className="mt-4 text-lg font-medium">
           {debt
             ? `${nameOf(debt.from)} debe a ${nameOf(debt.to)}`
@@ -53,13 +70,13 @@ export default function MonthSummary({
         </p>
         {payment && (
           <p className="text-muted mt-2">
-            {nameOf(payment.from)} ya pagó {formatCents(payment.cents)} a{' '}
+            {nameOf(payment.from)} ya pagó {formatCents(payment.amount.cents)} a{' '}
             {nameOf(payment.to)}.
           </p>
         )}
-        {saved && !hasChanges && (debt || payment) && (
+        {(debt || payment) && (
           <button
-            onClick={() => onSettle(debt !== null)}
+            onClick={handleSettle}
             disabled={isPending}
             className="button-secondary mt-5"
           >
@@ -71,6 +88,9 @@ export default function MonthSummary({
             {debt ? 'Marcar como pagado' : 'Deshacer pago'}
           </button>
         )}
+        <p role="alert" className="text-bad mt-2 text-sm empty:hidden">
+          {isStillTrue && PROBLEMS[problem]}
+        </p>
       </div>
 
       <div className="md:border-line md:border-l md:pl-8">
@@ -108,22 +128,13 @@ export default function MonthSummary({
   )
 }
 
-function StatusPill({
-  isSaved,
-  isSettled,
-}: {
-  isSaved: boolean
-  isSettled: boolean
-}) {
-  const [Icon, text, colors] = !isSaved
-    ? [CircleDashed, 'Sin guardar', 'bg-field text-muted']
-    : isSettled
-      ? [Check, 'Saldado', 'bg-good-surface text-good']
-      : [Clock, 'Pendiente de pago', 'bg-warn-surface text-warn']
+function StatusPill({ isSettled }: { isSettled: boolean }) {
+  const [Icon, text, colors] = isSettled
+    ? [Check, 'Saldado', 'bg-good-surface text-good']
+    : [Clock, 'Pendiente de pago', 'bg-warn-surface text-warn']
 
   return (
     <p
-      role="status"
       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${colors}`}
     >
       <Icon aria-hidden className="size-4" />

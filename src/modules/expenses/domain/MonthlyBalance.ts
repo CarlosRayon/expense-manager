@@ -66,6 +66,13 @@ export function outstandingAfter(
     : { from: 'ines', to: 'carlos', amount }
 }
 
+export function isSameSettlement(
+  one: Settlement | null,
+  other: Settlement | null
+): boolean {
+  return signed(one) === signed(other)
+}
+
 /** Cents from Carlos to Inés. Negative the other way round. */
 function signed(settlement: Settlement | null): number {
   if (!settlement) return 0

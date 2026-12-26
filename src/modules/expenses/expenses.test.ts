@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { calculateBalance } from './application/calculateBalance'
 import { importKeepNote } from './application/importKeepNote'
-import { parseAmountExpression } from './domain/AmountExpression'
-import { emptySheet } from './domain/ExpenseSheet'
+import { parseAmount, parseAmountExpression } from './domain/AmountExpression'
 import { parseKeepNote } from './domain/KeepNote'
+import { Month } from './domain/Month'
+import { MonthlyAccount } from './domain/MonthlyAccount'
 
 const read = (text: string) => {
   const { amounts, issues } = parseAmountExpression(text)
@@ -12,6 +12,10 @@ const read = (text: string) => {
     issues: issues.map((issue) => `${issue.kind}: ${issue.text}`),
   }
 }
+
+const december = Month.parse('2026-12')!
+const balanceOf = (note: string) =>
+  new MonthlyAccount(december, importKeepNote(note, []).added).balance()
 
 describe('amount expressions', () => {
   it.each<[string, number[]]>([
@@ -71,8 +75,8 @@ describe('keep note', () => {
   })
 
   it('joins repeated lines of the same person', () => {
-    const { sheet } = parseKeepNote('Ocio:\n- Carlos: 30€\n- Carlos: -5€')
-    expect(calculateBalance(sheet).balance.paid.carlos.cents).toBe(2500)
+    const { paid } = balanceOf('Ocio:\n- Carlos: 30€\n- Carlos: -5€')
+    expect(paid.carlos.cents).toBe(2500)
   })
 
   it('reports expenses it cannot place, and only those', () => {
@@ -98,13 +102,66 @@ describe('keep note', () => {
   })
 })
 
+describe('importing a note', () => {
+  const summary = (text: string, existing = '') => {
+    const { added, repeated, issues } = importKeepNote(
+      text,
+      importKeepNote(existing, []).added
+    )
+    return {
+      added: added.map(({ amount }) => amount.toEuros()),
+      repeated: repeated.map(({ amount }) => amount.toEuros()),
+      issues,
+    }
+  }
+
+  it('adds only what is new when the note is pasted again', () => {
+    expect(
+      summary(
+        'Luz:\n- Carlos: 5€ + 5€ + 8€\n- Inés: 5€',
+        'Luz:\n- Carlos: 5€\nGas:\n- Carlos: 8€'
+      )
+    ).toEqual({ added: [5, 8, 5], repeated: [5], issues: [] })
+  })
+
+  it('says where each doubtful amount is', () => {
+    expect(summary('Regalos:\n- Carlos: 3€\nOcio:\n- Inés: veinte')).toEqual({
+      added: [],
+      repeated: [],
+      issues: [
+        { kind: 'unknown-category', text: 'Regalos: Carlos: 3€' },
+        {
+          kind: 'unreadable',
+          text: 'veinte',
+          person: 'ines',
+          category: 'ocio',
+        },
+      ],
+    })
+  })
+})
+
+describe('single amounts', () => {
+  it.each([
+    ['28,77', 2877],
+    [' 1.234,5 € ', 123450],
+    ['-5', -500],
+    ['5 + 6', null],
+    ['5 6', null],
+    ['12 cena', null],
+    ['0', null],
+    ['', null],
+    ['1,234', null],
+  ])('reads "%s"', (text, cents) => {
+    expect(parseAmount(text)?.cents ?? null).toBe(cents)
+  })
+})
+
 describe('monthly balance', () => {
   it('settles a whole note', () => {
-    const { sheet, issues } = importKeepNote(
+    const balance = balanceOf(
       'Compra:\n- Inés: 0,1€ + 0,2€\n- Carlos: 100€\nCasa:\n- Inés: 1.000€\n- Carlos'
     )
-    const { balance } = calculateBalance(sheet)
-    expect(issues).toEqual([])
     expect(balance.total.cents).toBe(110030)
     expect(balance.settlement).toMatchObject({
       from: 'carlos',
@@ -114,16 +171,21 @@ describe('monthly balance', () => {
   })
 
   it('needs no settlement when both paid the same, give or take a cent', () => {
-    const sheet = emptySheet()
-    sheet.carlos.luz = '10,01'
-    sheet.ines.agua = '10'
-    expect(calculateBalance(sheet).balance.settlement).toBeNull()
+    const { settlement } = balanceOf(
+      'Luz:\n- Carlos: 10,01€\nAgua:\n- Inés: 10€'
+    )
+    expect(settlement).toBeNull()
   })
+})
 
-  it('says where each doubtful amount is', () => {
-    const sheet = { ...emptySheet(), ines: { ocio: 'veinte' } }
-    expect(calculateBalance(sheet).issues).toEqual([
-      { kind: 'unreadable', text: 'veinte', person: 'ines', category: 'ocio' },
-    ])
+describe('month', () => {
+  it.each(['2026-13', '2026-1', '1999-01', '', '2026-01-01'])(
+    'rejects "%s"',
+    (text) => expect(Month.parse(text)).toBeNull()
+  )
+
+  it('follows the calendar of the device', () => {
+    expect(Month.of(new Date(2026, 11, 31, 23, 59)).toString()).toBe('2026-12')
+    expect(Month.of(new Date(2027, 0, 1, 0, 1)).toString()).toBe('2027-01')
   })
 })

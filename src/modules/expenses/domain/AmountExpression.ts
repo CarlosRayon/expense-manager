@@ -92,17 +92,11 @@ function parseNumber(text: string): number | null {
   return Number.isSafeInteger(cents) ? cents : null
 }
 
-/** Writes amounts back in a form that parseAmountExpression understands. */
-export function formatAmountExpression(amounts: WrittenAmount[]): string {
-  return amounts.reduce((text, { amount, comment }) => {
-    const isNegative = amount.cents < 0
-    const euros = Math.abs(amount.toEuros())
-    const number = Number.isInteger(euros)
-      ? String(euros)
-      : euros.toFixed(2).replace('.', ',')
-    const written = `${number}€${comment ? ` (${comment})` : ''}`
-
-    if (!text) return isNegative ? `-${written}` : written
-    return `${text} ${isNegative ? '-' : '+'} ${written}`
-  }, '')
+/** Reads a single amount. Null when it is not clear or it is zero. */
+export function parseAmount(text: string): Money | null {
+  const { amounts, issues } = parseAmountExpression(text)
+  const [written, ...others] = amounts
+  const isClear =
+    written && !written.comment && others.length === 0 && issues.length === 0
+  return isClear && written.amount.cents !== 0 ? written.amount : null
 }
