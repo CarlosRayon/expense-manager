@@ -1,25 +1,29 @@
 'use client'
 
 import { useState } from 'react'
-import { KeepParser, ParsedData } from '@/lib/KeepParser'
+import {
+  type ImportIssue,
+  importKeepNote,
+} from '@/modules/expenses/application/importKeepNote'
+import type { ExpenseSheet } from '@/modules/expenses/domain/ExpenseSheet'
+import IssueList from '@/ui/IssueList'
 
 interface KeepImporterProps {
-  onImport: (data: ParsedData) => void
+  onImport: (sheet: ExpenseSheet, note: string) => void
 }
 
 export default function KeepImporter({ onImport }: KeepImporterProps) {
   const [text, setText] = useState('')
-  const [message, setMessage] = useState('')
+  const [issues, setIssues] = useState<ImportIssue[] | null>(null)
 
   const handleImport = () => {
     if (!text.trim()) return
 
-    const parsedData = KeepParser.parse(text)
-
-    onImport(parsedData)
-    setText('')
-    setMessage('¡Campos rellenados! Revisa los datos y pulsa CALCULAR.')
-    setTimeout(() => setMessage(''), 3000)
+    const imported = importKeepNote(text)
+    onImport(imported.sheet, text)
+    setIssues(imported.issues)
+    // Keep the note at hand when there is something to correct in it.
+    if (imported.issues.length === 0) setText('')
   }
 
   return (
@@ -28,7 +32,8 @@ export default function KeepImporter({ onImport }: KeepImporterProps) {
         Importar desde Google Keep
       </h2>
       <p className="mb-4 rounded-md border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600">
-        Pega aquí tu nota de Keep. La app rellenará los campos automáticamente.
+        Pega aquí tu nota de Keep. La app rellenará los campos automáticamente,
+        sustituyendo lo que hubiera en ellos.
         <br />
         El formato esperado es (los conceptos deben terminar con
         <code className="text-xs">:</code> y los usuarios empezar con
@@ -57,7 +62,7 @@ export default function KeepImporter({ onImport }: KeepImporterProps) {
       <textarea
         id="keep-input"
         className="h-40 w-full rounded-md border border-gray-300 p-3 shadow-sm focus:border-green-500 focus:ring-green-500 focus:outline-none"
-        placeholder={message || 'Pega tu texto aquí...'}
+        placeholder="Pega tu texto aquí..."
         value={text}
         onChange={(e) => setText(e.target.value)}
       ></textarea>
@@ -68,6 +73,14 @@ export default function KeepImporter({ onImport }: KeepImporterProps) {
       >
         Importar y Rellenar Campos
       </button>
+      {issues && (
+        <>
+          <p role="status" className="mt-4 text-sm text-green-700">
+            Campos rellenados. Revisa los datos y pulsa CALCULAR.
+          </p>
+          <IssueList issues={issues} />
+        </>
+      )}
     </section>
   )
 }

@@ -1,25 +1,28 @@
 'use client'
 
-import { BalanceReport } from '@/lib/ExpenseCalculator'
+import type { SheetIssue } from '@/modules/expenses/application/calculateBalance'
+import { CATEGORIES } from '@/modules/expenses/domain/Category'
+import type { Money } from '@/modules/expenses/domain/Money'
+import type { MonthlyBalance } from '@/modules/expenses/domain/MonthlyBalance'
+import { formatCents, nameOf } from '@/ui/format'
+import IssueList from '@/ui/IssueList'
 
 interface ResultsProps {
-  report: BalanceReport
-  categories: Array<{ id: string; label: string }>
+  balance: MonthlyBalance
+  issues: SheetIssue[]
 }
 
-export default function Results({ report, categories }: ResultsProps) {
-  const formatCurrency = (amount: number): string => {
-    return new Intl.NumberFormat('es-ES', {
-      style: 'currency',
-      currency: 'EUR',
-    }).format(amount)
-  }
+const formatCurrency = (amount: Money) => formatCents(amount.cents)
+
+export default function Results({ balance, issues }: ResultsProps) {
+  const { settlement } = balance
 
   return (
     <section className="rounded-lg bg-white p-6 shadow-lg md:p-8">
       <h2 className="mb-6 text-center text-3xl font-bold text-gray-800">
         Balance de Gastos
       </h2>
+      <IssueList issues={issues} />
 
       {/* Resumen Total */}
       <div className="mb-6 grid grid-cols-1 gap-4 text-center md:grid-cols-2">
@@ -28,7 +31,7 @@ export default function Results({ report, categories }: ResultsProps) {
             Total Pagado por Carlos
           </h3>
           <p className="text-2xl font-bold text-blue-600">
-            {formatCurrency(report.totalUser1)}
+            {formatCurrency(balance.paid.carlos)}
           </p>
         </div>
         <div className="rounded-lg bg-pink-50 p-4">
@@ -36,7 +39,7 @@ export default function Results({ report, categories }: ResultsProps) {
             Total Pagado por Inés
           </h3>
           <p className="text-2xl font-bold text-pink-600">
-            {formatCurrency(report.totalUser2)}
+            {formatCurrency(balance.paid.ines)}
           </p>
         </div>
       </div>
@@ -47,7 +50,7 @@ export default function Results({ report, categories }: ResultsProps) {
           Gasto Total Combinado
         </h3>
         <p className="text-2xl font-bold text-gray-700">
-          {formatCurrency(report.totalExpenses)}
+          {formatCurrency(balance.total)}
         </p>
       </div>
 
@@ -57,31 +60,28 @@ export default function Results({ report, categories }: ResultsProps) {
           Balance por Concepto
         </h3>
         <ul className="space-y-2 divide-y divide-gray-200">
-          {categories.map((category) => {
-            const catData = report.categoryBalances[category.id]
-            if (!catData) return null
+          {balance.categories.map(({ category, paid, difference }) => {
+            const label = CATEGORIES.find(({ id }) => id === category)?.label
 
             // Determine color for difference
             let diffColor = 'text-gray-500'
-            if (catData.difference > 0) diffColor = 'text-green-600' // Carlos paid more
-            if (catData.difference < 0) diffColor = 'text-red-600' // Inés paid more
+            if (difference.cents > 0) diffColor = 'text-green-600' // Carlos paid more
+            if (difference.cents < 0) diffColor = 'text-red-600' // Inés paid more
 
             return (
               <li
-                key={category.id}
+                key={category}
                 className="flex items-center justify-between py-3"
               >
                 <div>
-                  <span className="font-semibold text-gray-800">
-                    {category.label}
-                  </span>
+                  <span className="font-semibold text-gray-800">{label}</span>
                   <div className="text-sm text-gray-600">
-                    Carlos: {formatCurrency(catData.user1)} | Inés:{' '}
-                    {formatCurrency(catData.user2)}
+                    Carlos: {formatCurrency(paid.carlos)} | Inés:{' '}
+                    {formatCurrency(paid.ines)}
                   </div>
                 </div>
                 <span className={`text-lg font-medium ${diffColor}`}>
-                  Dif: {formatCurrency(catData.difference)}
+                  Dif: {formatCurrency(difference)}
                 </span>
               </li>
             )
@@ -96,22 +96,21 @@ export default function Results({ report, categories }: ResultsProps) {
         </h3>
         <div
           className={`rounded-lg p-4 text-center text-xl font-bold ${
-            report.finalBalanceResult.isBalanced
-              ? 'bg-green-100 text-green-700'
-              : 'bg-blue-100 text-blue-800'
+            settlement
+              ? 'bg-blue-100 text-blue-800'
+              : 'bg-green-100 text-green-700'
           }`}
         >
-          {report.finalBalanceResult.isBalanced ? (
-            <p>{report.finalBalanceResult.message}</p>
-          ) : (
+          {settlement ? (
             <p>
-              {report.finalBalanceResult.owes} debe a{' '}
-              {report.finalBalanceResult.to} un total de
+              {nameOf(settlement.from)} debe a {nameOf(settlement.to)} un total
+              de
               <span className="mt-1 block text-2xl">
-                {formatCurrency(report.finalBalanceResult.amount || 0)}
+                {formatCurrency(settlement.amount)}
               </span>
-              .
             </p>
+          ) : (
+            <p>¡Gastos perfectamente equilibrados!</p>
           )}
         </div>
       </div>
