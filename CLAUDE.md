@@ -20,6 +20,14 @@ src/app, src/ui, src/proxy.ts          entrega (Next.js y React)
 - Todas las rutas son privadas por defecto (`src/proxy.ts`). Además, cada página,
   server action y route handler privado debe llamar a `requireSession()`.
 
+## Diseño
+
+- Colores solo mediante los tokens de `src/app/globals.css`, que ya resuelven
+  claro y oscuro. Nada de `bg-white` o `text-gray-600`.
+- Cada persona tiene su color (`carlos`, `ines`) en toda la app, gráficos
+  incluidos. El color nunca va solo: siempre con nombre e importe escritos.
+- Una carpeta por sección en `src/ui/<sección>`; `AppHeader` es común.
+
 ## Datos
 
 - Solo se guardan hechos (gastos, nota, pagos). Totales, medias y deudas se calculan.

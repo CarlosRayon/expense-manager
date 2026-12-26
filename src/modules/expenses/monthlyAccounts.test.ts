@@ -6,6 +6,7 @@ import { databaseUrl } from '@/modules/shared/infrastructure/databaseUrl'
 import { ListMonths } from './application/ListMonths'
 import { SaveMonth } from './application/SaveMonth'
 import { SettleMonth } from './application/SettleMonth'
+import { suggestMonth } from './application/suggestMonth'
 import { emptySheet, type ExpenseSheet } from './domain/ExpenseSheet'
 import { Month } from './domain/Month'
 import { PostgresMonthlyAccounts } from './infrastructure/postgres/PostgresMonthlyAccounts'
@@ -43,9 +44,8 @@ describe('saving months', () => {
     expect(await list()).toEqual([
       {
         month: '2026-12',
-        totalCents: 198837,
         outstanding: { from: 'ines', to: 'carlos', cents: 24237 },
-        hasPayment: false,
+        payment: null,
         sheet,
         note: 'nota',
       },
@@ -56,10 +56,13 @@ describe('saving months', () => {
     await save({ ines: { luz: '10€' } }, { month: Month.parse('2026-02')! })
     await save({ ines: { luz: '20€' } }, { month: Month.parse('2026-11')! })
     expect(
-      (await list()).map(({ month, totalCents }) => [month, totalCents])
+      (await list()).map(({ month, outstanding }) => [
+        month,
+        outstanding?.cents,
+      ])
     ).toEqual([
-      ['2026-11', 2000],
-      ['2026-02', 1000],
+      ['2026-11', 1000],
+      ['2026-02', 500],
     ])
   })
 
@@ -99,12 +102,12 @@ describe('payments', () => {
     await settleMonth.execute(december, true)
     expect((await list())[0]).toMatchObject({
       outstanding: null,
-      hasPayment: true,
+      payment: { from: 'carlos', to: 'ines', cents: 500 },
     })
     await settleMonth.execute(december, false)
     expect((await list())[0]).toMatchObject({
       outstanding: { from: 'carlos', cents: 500 },
-      hasPayment: false,
+      payment: null,
     })
   })
 
@@ -117,7 +120,10 @@ describe('payments', () => {
       await save({ ines: { luz: '10€' } })
       await settleMonth.execute(december, true)
       await save({ ines: { luz } }, { confirmed: true })
-      expect((await list())[0]).toMatchObject({ outstanding, hasPayment: true })
+      expect((await list())[0]).toMatchObject({
+        outstanding,
+        payment: { cents: 500 },
+      })
 
       await settleMonth.execute(december, true)
       expect((await list())[0].outstanding).toBeNull()
@@ -133,6 +139,17 @@ describe('month', () => {
 
   it('goes back across the year', () => {
     expect(Month.parse('2026-01')!.previous().toString()).toBe('2025-12')
+  })
+})
+
+describe('suggested month', () => {
+  it.each([
+    ['2027-01-03', [], '2026-12'],
+    ['2027-01-03', ['2026-12'], '2027-01'],
+    ['2026-12-26', [], '2026-12'],
+  ])('on %s with %j saved is %s', (today, saved, expected) => {
+    const suggested = suggestMonth(new Date(today), saved)
+    expect(suggested.toString()).toBe(expected)
   })
 })
 

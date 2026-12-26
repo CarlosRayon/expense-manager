@@ -5,6 +5,7 @@ import type { Month } from './Month'
 import {
   balanceMonth,
   type MonthlyBalance,
+  outstandingAfter,
   type Settlement,
 } from './MonthlyBalance'
 import type { PersonId } from './Person'
@@ -44,14 +45,7 @@ export class MonthlyAccount {
 
   /** What is still owed once the payment is taken into account. */
   outstanding(): Settlement | null {
-    const owedByCarlos =
-      signed(this.balance().settlement) - signed(this.payment)
-    if (owedByCarlos === 0) return null
-
-    const amount = Money.fromCents(Math.abs(owedByCarlos))
-    return owedByCarlos > 0
-      ? { from: 'carlos', to: 'ines', amount }
-      : { from: 'ines', to: 'carlos', amount }
+    return outstandingAfter(this.balance().settlement, this.payment)
   }
 
   /** Corrects the expenses. A payment already made still counts. */
@@ -75,11 +69,4 @@ export class MonthlyAccount {
   private withPayment(payment: Payment | null): MonthlyAccount {
     return new MonthlyAccount(this.month, this.expenses, this.note, payment)
   }
-}
-
-/** Cents from Carlos to Inés. Negative the other way round. */
-function signed(settlement: Settlement | null): number {
-  if (!settlement) return 0
-  const { from, amount } = settlement
-  return from === 'carlos' ? amount.cents : -amount.cents
 }

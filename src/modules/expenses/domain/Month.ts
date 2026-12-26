@@ -15,6 +15,10 @@ export class Month {
     return new Month(date.getUTCFullYear(), date.getUTCMonth() + 1)
   }
 
+  isAfter(other: Month): boolean {
+    return this.toString() > other.toString()
+  }
+
   previous(): Month {
     return this.number === 1
       ? new Month(this.year - 1, 12)

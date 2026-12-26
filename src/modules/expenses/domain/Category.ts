@@ -17,21 +17,23 @@ export type CategoryId =
 export interface Category {
   id: CategoryId
   label: string
+  /** What belongs in it, when the label is not enough. */
+  hint?: string
   /** Other names used in the note, besides the label. */
   aliases?: readonly string[]
 }
 
 export const CATEGORIES: readonly Category[] = [
-  { id: 'casa', label: 'Casa (hipoteca, comunidad, seguros...)' },
+  { id: 'casa', label: 'Casa', hint: 'Hipoteca, comunidad, seguros' },
   { id: 'luz', label: 'Luz' },
   { id: 'gas', label: 'Gas' },
   { id: 'agua', label: 'Agua' },
   { id: 'internet', label: 'Internet' },
   { id: 'compras', label: 'Compras', aliases: ['compra'] },
   { id: 'ocio', label: 'Ocio' },
-  { id: 'coche', label: 'Coche (seguro, mantenimiento...)' },
+  { id: 'coche', label: 'Coche', hint: 'Seguro, mantenimiento' },
   { id: 'gasolina', label: 'Gasolina' },
-  { id: 'astro', label: 'Astro (mascota)' },
+  { id: 'astro', label: 'Astro', hint: 'Mascota' },
   { id: 'santillan', label: 'Santillán' },
   { id: 'otros', label: 'Otros gastos', aliases: ['otros'] },
 ]

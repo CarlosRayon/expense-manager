@@ -44,16 +44,24 @@ export async function saveMonth(
   }
 }
 
-export async function settleMonth(formData: FormData): Promise<void> {
+/** Returns whether it could be done. */
+export async function settleMonth(
+  monthText: string,
+  isPaid: boolean
+): Promise<boolean> {
   await requireSession()
 
-  const month = Month.parse(String(formData.get('month')))
-  if (!month) return
-  await expensesUseCases().settleMonth.execute(
-    month,
-    formData.get('isPaid') === 'true'
-  )
-  revalidatePath('/')
+  const month = Month.parse(String(monthText))
+  if (!month) return false
+
+  try {
+    await expensesUseCases().settleMonth.execute(month, isPaid === true)
+    revalidatePath('/')
+    return true
+  } catch (error) {
+    console.error('Could not settle the month', error)
+    return false
+  }
 }
 
 /** Actions can be called with anything, whatever their types say. */

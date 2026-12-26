@@ -1,13 +1,11 @@
-import { logOut } from '@/app/login/actions'
+import { redirect } from 'next/navigation'
 import { requireSession } from '@/modules/auth/infrastructure/next/session'
 import type { SavedMonth } from '@/modules/expenses/application/ListMonths'
+import { suggestMonth } from '@/modules/expenses/application/suggestMonth'
 import { Month } from '@/modules/expenses/domain/Month'
 import { expensesUseCases } from '@/modules/expenses/infrastructure/container'
-import Header from '@/ui/Header'
-import MonthHistory from '@/ui/MonthHistory'
-import MonthlyCalculator from '@/ui/MonthlyCalculator'
-
-const SELECTABLE_MONTHS = 24
+import AppHeader from '@/ui/AppHeader'
+import MonthView from '@/ui/month/MonthView'
 
 export default async function HomePage({
   searchParams,
@@ -18,23 +16,42 @@ export default async function HomePage({
 
   const { mes } = await searchParams
   const savedMonths = await loadSavedMonths()
-  const opened = savedMonths?.find(({ month }) => month === mes)
+  const now = new Date()
+  const currentMonth = Month.of(now)
+  const month = Month.parse(String(mes))
+
+  if (!month || month.isAfter(currentMonth)) {
+    const saved = savedMonths?.map(({ month }) => month) ?? []
+    redirect(`/?mes=${suggestMonth(now, saved)}`)
+  }
 
   return (
-    <main className="mx-auto max-w-6xl p-4 md:p-8">
-      <form action={logOut} className="mb-4 flex justify-end">
-        <button className="text-sm text-gray-600 underline hover:text-gray-900">
-          Cerrar sesión
-        </button>
-      </form>
-      <Header />
-      <MonthHistory months={savedMonths} openedMonth={opened?.month} />
-      <MonthlyCalculator
-        key={opened?.month ?? 'new'}
-        opened={opened}
-        months={selectableMonths(opened?.month)}
-      />
-    </main>
+    <>
+      <AppHeader />
+      <main className="mx-auto max-w-6xl px-4 pt-6 pb-32 md:px-8 md:pt-8">
+        {!savedMonths && (
+          <p
+            role="alert"
+            className="bg-warn-surface text-warn mb-6 rounded-xl px-4 py-3"
+          >
+            No se han podido leer los meses guardados. Puedes hacer las cuentas
+            igualmente.
+          </p>
+        )}
+        <MonthView
+          month={month.toString()}
+          currentMonth={currentMonth.toString()}
+          saved={
+            savedMonths?.find((saved) => saved.month === month.toString()) ??
+            null
+          }
+          savedMonths={(savedMonths ?? []).map((saved) => ({
+            month: saved.month,
+            isPending: saved.outstanding !== null,
+          }))}
+        />
+      </main>
+    </>
   )
 }
 
@@ -46,16 +63,4 @@ async function loadSavedMonths(): Promise<SavedMonth[] | null> {
     console.error('Could not read the saved months', error)
     return null
   }
-}
-
-/** Newest first. */
-function selectableMonths(opened: string | undefined): string[] {
-  const months: string[] = []
-  let month = Month.of(new Date())
-  for (let index = 0; index < SELECTABLE_MONTHS; index++) {
-    months.push(month.toString())
-    month = month.previous()
-  }
-  if (opened && !months.includes(opened)) months.push(opened)
-  return months
 }
