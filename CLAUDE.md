@@ -15,7 +15,8 @@ src/app, src/ui, src/proxy.ts          entrega (Next.js y React)
 ```
 
 - Las dependencias apuntan hacia dentro; ESLint lo comprueba.
-- `src/lib` es código anterior: se migra a `src/modules/expenses` al tocarlo.
+- El dinero se maneja con `Money` (céntimos enteros), nunca con decimales.
+- Al leer una nota nada se descarta en silencio: lo dudoso se avisa (`issues`).
 - Todas las rutas son privadas por defecto (`src/proxy.ts`). Además, cada página,
   server action y route handler privado debe llamar a `requireSession()`.
 

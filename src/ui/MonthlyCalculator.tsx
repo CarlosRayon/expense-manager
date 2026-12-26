@@ -1,47 +1,43 @@
 'use client'
 
 import { useState } from 'react'
+import {
+  calculateBalance,
+  type CalculatedBalance,
+} from '@/modules/expenses/application/calculateBalance'
+import type { CategoryId } from '@/modules/expenses/domain/Category'
+import {
+  emptySheet,
+  type ExpenseSheet,
+} from '@/modules/expenses/domain/ExpenseSheet'
+import type { PersonId } from '@/modules/expenses/domain/Person'
+import ExpenseForm from '@/ui/ExpenseForm'
 import KeepImporter from '@/ui/KeepImporter'
-import ExpenseForm, { CATEGORIES } from '@/ui/ExpenseForm'
 import Results from '@/ui/Results'
-import { ParsedData } from '@/lib/KeepParser'
-import { ExpenseParser } from '@/lib/ExpenseParser'
-import { ExpenseCalculator, BalanceReport } from '@/lib/ExpenseCalculator'
 
 export default function MonthlyCalculator() {
-  const [importedData, setImportedData] = useState<ParsedData | undefined>(
-    undefined
-  )
-  const [balanceReport, setBalanceReport] = useState<BalanceReport | null>(null)
+  const [sheet, setSheet] = useState(emptySheet)
+  const [result, setResult] = useState<CalculatedBalance | null>(null)
 
-  const handleImport = (data: ParsedData) => {
-    setImportedData(data)
+  const handleImport = (imported: ExpenseSheet) => {
+    setSheet(imported)
+    setResult(null)
   }
 
-  const handleCalculate = (formData: {
-    carlos: Record<string, string>
-    ines: Record<string, string>
-  }) => {
-    // Parse all input strings
-    const expensesCarlos: Record<string, number> = {}
-    const expensesInes: Record<string, number> = {}
+  const handleChange = (
+    person: PersonId,
+    category: CategoryId,
+    text: string
+  ) => {
+    setSheet((previous) => ({
+      ...previous,
+      [person]: { ...previous[person], [category]: text },
+    }))
+    setResult(null)
+  }
 
-    for (const category of CATEGORIES) {
-      expensesCarlos[category.id] = ExpenseParser.parseInput(
-        formData.carlos[category.id] || ''
-      )
-      expensesInes[category.id] = ExpenseParser.parseInput(
-        formData.ines[category.id] || ''
-      )
-    }
-
-    // Calculate balance
-    const report = ExpenseCalculator.calculateFinalBalance(
-      expensesCarlos,
-      expensesInes
-    )
-
-    setBalanceReport(report)
+  const handleCalculate = () => {
+    setResult(calculateBalance(sheet))
 
     // Scroll to results
     setTimeout(() => {
@@ -54,10 +50,14 @@ export default function MonthlyCalculator() {
   return (
     <>
       <KeepImporter onImport={handleImport} />
-      <ExpenseForm initialData={importedData} onCalculate={handleCalculate} />
-      {balanceReport && (
+      <ExpenseForm
+        sheet={sheet}
+        onChange={handleChange}
+        onCalculate={handleCalculate}
+      />
+      {result && (
         <div id="results-container">
-          <Results report={balanceReport} categories={CATEGORIES} />
+          <Results balance={result.balance} issues={result.issues} />
         </div>
       )}
     </>

@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest'
+import { calculateBalance } from './application/calculateBalance'
+import { importKeepNote } from './application/importKeepNote'
+import { parseAmountExpression } from './domain/AmountExpression'
+import { emptySheet } from './domain/ExpenseSheet'
+import { parseKeepNote } from './domain/KeepNote'
+
+const read = (text: string) => {
+  const { amounts, issues } = parseAmountExpression(text)
+  return {
+    euros: amounts.map((amount) => amount.toEuros()),
+    issues: issues.map((issue) => `${issue.kind}: ${issue.text}`),
+  }
+}
+
+describe('amount expressions', () => {
+  it.each<[string, number[]]>([
+    ['', []],
+    ['97,27€ + 1,95€ + 5,7€ ', [97.27, 1.95, 5.7]],
+    ['15 + 22.10 + 5', [15, 22.1, 5]],
+    ['1.234,56€', [1234.56]],
+    ['1.234€ + 12.345.678,9', [1234, 12345678.9]],
+    ['50€ - 10€', [50, -10]],
+    ['50 + -10', [50, -10]],
+    ['50€ – 1-2', [50, -1, -2]],
+    ['50 euros - 10 eur', [50, -10]],
+    ['€20 + ', [20]],
+    ["1'50€", [1.5]],
+    ['20€ (cena) + pan-queso 5€ + cena - 7€', [20, 5, 7]],
+    ['(5€) + 6€.', [5, 6]],
+  ])('reads "%s"', (text, euros) => {
+    expect(read(text)).toEqual({ euros, issues: [] })
+  })
+
+  it('adds everything up but warns when a plus is missing', () => {
+    expect(read('20€ 5€ + 1€')).toEqual({
+      euros: [20, 5, 1],
+      issues: ['missing-plus: 20€ 5€'],
+    })
+  })
+
+  it.each(['pendiente', '2x15€', '1,234', '1,234.56', 'cena 24/12 30€'])(
+    'reports "%s" instead of guessing',
+    (text) => {
+      expect(read(`3€ + ${text}`)).toEqual({
+        euros: [3],
+        issues: [`unreadable: ${text}`],
+      })
+    }
+  )
+})
+
+describe('keep note', () => {
+  it('tolerates different ways of writing the same note', () => {
+    const { sheet, issues } = parseKeepNote(
+      [
+        'Diciembre 2026',
+        'COCHE (seguro, mantenimiento...):',
+        '• ines : 10€',
+        'Santillan',
+        '- [ ] Carlos 20€',
+        '- Ine\u0301s:',
+        '- carlos',
+      ].join('\r\n')
+    )
+    expect(issues).toEqual([])
+    expect(sheet).toEqual({
+      ines: { coche: '10€' },
+      carlos: { santillan: '20€' },
+    })
+  })
+
+  it('joins repeated lines of the same person', () => {
+    const { sheet } = parseKeepNote('Ocio:\n- Carlos: 30€\n- Carlos: -5€')
+    expect(calculateBalance(sheet).balance.paid.carlos.cents).toBe(2500)
+  })
+
+  it('reports expenses it cannot place, and only those', () => {
+    const { sheet, issues } = parseKeepNote(
+      [
+        '- Carlos: 1€',
+        'Luz: 50€',
+        'Regalos:',
+        '- Inés:',
+        '- Carlos: 30€',
+        'Ocio:',
+        '- Ana: 5€',
+        '- Carlos: 7€',
+      ].join('\n')
+    )
+    expect(sheet).toEqual({ carlos: { ocio: '7€' }, ines: {} })
+    expect(issues).toEqual([
+      { kind: 'ignored-line', text: 'Carlos: 1€' },
+      { kind: 'ignored-line', text: 'Luz: 50€' },
+      { kind: 'unknown-category', text: 'Regalos: Carlos: 30€' },
+      { kind: 'ignored-line', text: 'Ana: 5€' },
+    ])
+  })
+})
+
+describe('monthly balance', () => {
+  it('settles a whole note', () => {
+    const { sheet, issues } = importKeepNote(
+      'Compra:\n- Inés: 0,1€ + 0,2€\n- Carlos: 100€\nCasa:\n- Inés: 1.000€\n- Carlos'
+    )
+    const { balance } = calculateBalance(sheet)
+    expect(issues).toEqual([])
+    expect(balance.total.cents).toBe(110030)
+    expect(balance.settlement).toMatchObject({
+      from: 'carlos',
+      to: 'ines',
+      amount: { cents: 45015 },
+    })
+  })
+
+  it('needs no settlement when both paid the same, give or take a cent', () => {
+    const sheet = emptySheet()
+    sheet.carlos.luz = '10,01'
+    sheet.ines.agua = '10'
+    expect(calculateBalance(sheet).balance.settlement).toBeNull()
+  })
+
+  it('says where each doubtful amount is', () => {
+    const sheet = { ...emptySheet(), ines: { ocio: 'veinte' } }
+    expect(calculateBalance(sheet).issues).toEqual([
+      { kind: 'unreadable', text: 'veinte', person: 'ines', category: 'ocio' },
+    ])
+  })
+})
