@@ -1,0 +1,35 @@
+import type { Clock } from '@/modules/shared/domain/Clock'
+import { changesToSend, receive } from '../domain/DeviceLedger'
+import type { DeviceLedgerStore } from '../domain/DeviceLedgerStore'
+import {
+  type LedgerServer,
+  type ServerProblem,
+  ServerUnavailable,
+} from '../domain/LedgerServer'
+
+export type SyncResult = 'synced' | ServerProblem
+
+/** Device side: sends what is waiting and brings what others have done. */
+export class SyncDevice {
+  constructor(
+    private readonly store: DeviceLedgerStore,
+    private readonly server: LedgerServer,
+    private readonly clock: Clock
+  ) {}
+
+  async execute(): Promise<SyncResult> {
+    try {
+      await this.store.exclusively(async () => {
+        const sent = changesToSend(await this.store.read())
+        const reply = await this.server.sync(sent)
+        await this.store.update((ledger) =>
+          receive(ledger, sent, reply, this.clock.now())
+        )
+      })
+      return 'synced'
+    } catch (error) {
+      if (error instanceof ServerUnavailable) return error.problem
+      throw error
+    }
+  }
+}

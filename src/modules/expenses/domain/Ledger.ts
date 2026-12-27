@@ -1,0 +1,38 @@
+import type { VersionedExpense } from './ExpenseChange'
+import type { Month } from './Month'
+import type { Payment } from './MonthlyAccount'
+
+/** Port: where the server keeps the accounts of the household. */
+export interface Ledger {
+  /** Runs the work alone, and saves all of it or nothing. */
+  transaction<T>(work: (records: LedgerRecords) => Promise<T>): Promise<T>
+}
+
+export interface LedgerRecords {
+  /** All of them, deleted ones included. */
+  expenses(): Promise<VersionedExpense[]>
+  saveExpenses(expenses: VersionedExpense[]): Promise<void>
+  payments(): Promise<Payment[]>
+  /** Null when the month has not been paid. */
+  savePayment(month: Month, payment: Payment | null): Promise<void>
+}
+
+/** What every device needs to know. */
+export interface LedgerSnapshot {
+  /** Without the deleted ones. */
+  expenses: VersionedExpense[]
+  payments: Payment[]
+}
+
+export async function takeSnapshot(
+  records: LedgerRecords
+): Promise<LedgerSnapshot> {
+  return toSnapshot(await records.expenses(), await records.payments())
+}
+
+export function toSnapshot(
+  expenses: readonly VersionedExpense[],
+  payments: Payment[]
+): LedgerSnapshot {
+  return { expenses: expenses.filter(({ isDeleted }) => !isDeleted), payments }
+}
