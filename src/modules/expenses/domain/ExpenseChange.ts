@@ -29,10 +29,17 @@ export interface ChangeResult {
  */
 export function applyChange(
   current: VersionedExpense | undefined,
-  { expense, isDeleted, baseRevision }: ExpenseChange
+  change: ExpenseChange
 ): ChangeResult {
+  const { isDeleted, baseRevision } = change
   if (!current) {
+    const { expense } = change
     return { status: 'applied', current: { expense, isDeleted, revision: 1 } }
+  }
+
+  const expense = {
+    ...change.expense,
+    isRecurring: change.expense.isRecurring ?? current.expense.isRecurring,
   }
 
   // It had already arrived, but the answer never reached the device.

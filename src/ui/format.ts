@@ -39,13 +39,14 @@ export const labelOf = (id: CategoryId) =>
 
 /** "28,77 €, Compras, Carlos, 26 de diciembre de 2026 (cena)". */
 export function describeExpense(expense: Expense): string {
-  const { amount, category, person, day, month, comment } = expense
+  const { amount, category, person, day, month, comment, isRecurring } = expense
   const when = `${day ? `${day} de ` : ''}${formatMonth(month.toString())}`
   const text = [
     formatCents(amount.cents),
     labelOf(category),
     nameOf(person),
     when,
+    ...(isRecurring ? ['fijo cada mes'] : []),
   ].join(', ')
   return comment ? `${text} (${comment})` : text
 }

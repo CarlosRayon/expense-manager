@@ -53,6 +53,8 @@ export const expenses = pgTable(
     category: text().$type<CategoryId>().notNull(),
     amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
     comment: text(),
+    /** Every new month gets a copy of the one of the month before. */
+    isRecurring: boolean('is_recurring').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

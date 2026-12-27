@@ -167,12 +167,13 @@ function expenseToData(expense: Expense) {
     category,
     cents: amount.cents,
     comment: expense.comment,
+    isRecurring: expense.isRecurring,
     createdAt: expense.createdAt.toISOString(),
   }
 }
 
 function readExpense(data: unknown): Expense {
-  const { id, month, day, person, category, cents, comment, createdAt } =
+  const { id, month, day, person, category, cents, comment, ...rest } =
     readObject(data)
   const amount = Money.fromCents(readInteger(cents))
   if (amount.cents === 0) throw new InvalidData('The amount is zero')
@@ -187,7 +188,10 @@ function readExpense(data: unknown): Expense {
     category: readOneOf(category, ids(CATEGORIES)),
     amount,
     comment: typeof comment === 'string' && comment ? comment : null,
-    createdAt: readDate(createdAt),
+    ...(typeof rest.isRecurring === 'boolean' && {
+      isRecurring: rest.isRecurring,
+    }),
+    createdAt: readDate(rest.createdAt),
   }
 }
 

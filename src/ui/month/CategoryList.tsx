@@ -1,4 +1,4 @@
-import { Clock, Plus } from 'lucide-react'
+import { Clock, Plus, Repeat } from 'lucide-react'
 import { CATEGORIES, type CategoryId } from '@/modules/expenses/domain/Category'
 import type { Expense } from '@/modules/expenses/domain/Expense'
 import type { MonthlyAccount } from '@/modules/expenses/domain/MonthlyAccount'
@@ -141,6 +141,12 @@ function PersonExpenses({
               >
                 {isUnsent && (
                   <Clock aria-hidden className="text-muted size-3.5 shrink-0" />
+                )}
+                {expense.isRecurring && (
+                  <Repeat
+                    aria-hidden
+                    className="text-muted size-3.5 shrink-0"
+                  />
                 )}
                 <span className="shrink-0">
                   {formatCents(expense.amount.cents)}
