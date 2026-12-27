@@ -23,6 +23,9 @@ src/app, src/ui, src/proxy.ts          entrega (Next.js y React)
 - Todas las rutas son privadas por defecto (`src/proxy.ts`). Además, cada página y
   server action privada llama a `requireSession()`, y cada route handler se
   envuelve con `privateRoute()`.
+- Solo entran dos personas (`MemberId`), cada una con su email y contraseña en
+  variables de entorno. Nunca van en el código: el repositorio es público. Cada una
+  tiene su clave de firma, así que cambiar una cuenta cierra solo sus sesiones.
 - Entrar tiene un límite de intentos (`LogInAttempts`). Comprobar una sesión no usa
   la base de datos, para que `proxy.ts` siga siendo ligero.
 
@@ -71,7 +74,7 @@ envía la cola y recibe la foto completa del servidor.
 | `develop` y el resto | Preview    | `develop` (pruebas)   |
 
 En Vercel solo son públicas `carlines2024.vercel.app` y la dirección de `develop`
-(una excepción de Deployment Protection), las dos tras la contraseña de la app. El
+(una excepción de Deployment Protection), las dos tras el acceso de la app. El
 resto pide además cuenta de Vercel.
 
 Los cambios van por pull request a `develop`, se prueban ahí y pasan a `main`.

@@ -1,16 +1,24 @@
+import type { MemberId } from './Member'
+
 const DURATION_IN_DAYS = 30
 const DAY_IN_MS = 24 * 60 * 60 * 1000
 
-/** Proof that someone in the household has logged in. */
+/** Proof that a member of the household has logged in. */
 export class Session {
-  private constructor(readonly expiresAt: Date) {}
+  private constructor(
+    readonly memberId: MemberId,
+    readonly expiresAt: Date
+  ) {}
 
-  static start(now: Date): Session {
-    return new Session(new Date(now.getTime() + DURATION_IN_DAYS * DAY_IN_MS))
+  static start(memberId: MemberId, now: Date): Session {
+    return new Session(
+      memberId,
+      new Date(now.getTime() + DURATION_IN_DAYS * DAY_IN_MS)
+    )
   }
 
-  static restore(expiresAt: Date): Session {
-    return new Session(expiresAt)
+  static restore(memberId: MemberId, expiresAt: Date): Session {
+    return new Session(memberId, expiresAt)
   }
 
   isActive(now: Date): boolean {

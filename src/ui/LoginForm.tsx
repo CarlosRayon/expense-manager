@@ -11,6 +11,23 @@ export default function LoginForm() {
 
   return (
     <form action={action} className="card p-6">
+      <label htmlFor="email" className="mb-2 block font-medium">
+        Email
+      </label>
+      <input
+        type="email"
+        id="email"
+        name="email"
+        // What password managers look for to fill in both.
+        autoComplete="username"
+        autoCapitalize="none"
+        spellCheck={false}
+        required
+        autoFocus
+        defaultValue={state.email}
+        aria-describedby="login-error"
+        className="border-line bg-field mb-4 h-12 w-full rounded-xl border px-4 text-base"
+      />
       <label htmlFor="password" className="mb-2 block font-medium">
         Contraseña
       </label>
@@ -23,7 +40,6 @@ export default function LoginForm() {
           autoCapitalize="none"
           spellCheck={false}
           required
-          autoFocus
           aria-describedby="login-error"
           className="border-line bg-field h-12 w-full rounded-xl border pr-12 pl-4 text-base"
         />

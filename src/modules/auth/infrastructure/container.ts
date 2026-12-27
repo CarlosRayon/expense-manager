@@ -8,9 +8,9 @@ import { JwtSessionTokens } from './JwtSessionTokens'
 
 /** Composition root of the sessions. Logging in has its own. */
 export function sessionUseCases() {
-  const { signingKey } = readAuthConfig(process.env)
+  const { signingKeys } = readAuthConfig(process.env)
   const clock = new SystemClock()
-  const tokens = new JwtSessionTokens(signingKey, clock)
+  const tokens = new JwtSessionTokens(signingKeys, clock)
 
   return {
     renewSession: new RenewSession(tokens, clock),

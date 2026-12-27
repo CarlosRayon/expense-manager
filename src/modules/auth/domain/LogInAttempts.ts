@@ -14,7 +14,7 @@ const MAX_PER_SOURCE = 10
 const MAX_IN_TOTAL = 100
 const EVERYONE = 'everyone'
 
-/** Counts the attempt before looking at the password, so none slips through. */
+/** Counts the attempt before looking at the credentials, so none slips through. */
 export async function isAttemptAllowed(
   attempts: LogInAttempts,
   source: string,
