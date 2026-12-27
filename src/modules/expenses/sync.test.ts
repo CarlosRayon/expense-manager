@@ -129,7 +129,7 @@ const expense = (euros: number, values: Partial<Expense> = {}): Expense => ({
   id: crypto.randomUUID(),
   month: december,
   day: 26,
-  person: 'carlos',
+  payer: 'carlos',
   category: 'compras',
   amount: Money.fromCents(Math.round(euros * 100)),
   comment: null,
@@ -181,7 +181,7 @@ describe('two phones', () => {
     const [carlos, ines] = [newPhone(), newPhone()]
     const refund = expense(-3.21, {
       day: null,
-      person: 'ines',
+      payer: 'ines',
       category: 'santillan',
       comment: 'cena con Ana',
     })
@@ -475,6 +475,23 @@ describe('recurring expenses', () => {
     clock.today = '2027-01-02T09:00Z'
     await phone.sync()
     expect(await list(phone)).toEqual(['2026-12-5 810', '2027-01-5 810'])
+  })
+})
+
+describe('joint account', () => {
+  it('is in the month but nobody owes it', async () => {
+    const { carlos, ines } = await twoPhones()
+    const water = expense(40, { payer: 'comun', category: 'agua' })
+    await carlos.save(water)
+    await carlos.sync()
+    await ines.sync()
+    expect(await ines.expenses()).toContainEqual(water)
+    expect(await ines.outstanding()).toBe(500)
+
+    expect(await ines.settle()).toBe('done')
+    await ines.save(worth(60, water))
+    await ines.sync()
+    expect(await ines.outstanding()).toBeUndefined()
   })
 })
 

@@ -1,6 +1,6 @@
 import { CATEGORIES, type CategoryId } from '@/modules/expenses/domain/Category'
 import type { Expense } from '@/modules/expenses/domain/Expense'
-import { PEOPLE, type PersonId } from '@/modules/expenses/domain/Person'
+import { PAYERS, type PayerId } from '@/modules/expenses/domain/Payer'
 
 const euros = new Intl.NumberFormat('es-ES', {
   style: 'currency',
@@ -31,20 +31,20 @@ export function formatMonthName(month: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1)
 }
 
-export const nameOf = (id: PersonId) =>
-  PEOPLE.find((person) => person.id === id)!.name
+export const nameOf = (id: PayerId) =>
+  PAYERS.find((payer) => payer.id === id)!.name
 
 export const labelOf = (id: CategoryId) =>
   CATEGORIES.find((category) => category.id === id)!.label
 
 /** "28,77 €, Compras, Carlos, 26 de diciembre de 2026 (cena)". */
 export function describeExpense(expense: Expense): string {
-  const { amount, category, person, day, month, comment, isRecurring } = expense
+  const { amount, category, payer, day, month, comment, isRecurring } = expense
   const when = `${day ? `${day} de ` : ''}${formatMonth(month.toString())}`
   const text = [
     formatCents(amount.cents),
     labelOf(category),
-    nameOf(person),
+    nameOf(payer),
     when,
     ...(isRecurring ? ['fijo cada mes'] : []),
   ].join(', ')

@@ -4,10 +4,11 @@ import { Check, Clock, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import type { SettleResult } from '@/modules/expenses/application/SettleFromDevice'
 import type { MonthlyAccount } from '@/modules/expenses/domain/MonthlyAccount'
+import { JOINT_ACCOUNT, PAYERS } from '@/modules/expenses/domain/Payer'
 import { PEOPLE } from '@/modules/expenses/domain/Person'
 import { formatCents, nameOf } from '@/ui/format'
 import { useLedger } from '@/ui/ledger/LedgerProvider'
-import SplitBar, { PERSON_FILL } from './SplitBar'
+import SplitBar, { PAYER_FILL } from './SplitBar'
 
 const PROBLEMS: Record<Exclude<SettleResult, 'done'>, string> = {
   changed:
@@ -44,7 +45,7 @@ export default function MonthSummary({ account }: { account: MonthlyAccount }) {
   }
 
   const total = balance.total.cents
-  const positiveTotal = PEOPLE.reduce(
+  const positiveTotal = PAYERS.reduce(
     (sum, { id }) => sum + Math.max(balance.paid[id].cents, 0),
     0
   )
@@ -101,7 +102,9 @@ export default function MonthSummary({ account }: { account: MonthlyAccount }) {
           </div>
           <div className="text-right">
             <dt className="text-muted">Le toca a cada uno</dt>
-            <dd className="text-2xl font-semibold">{formatCents(total / 2)}</dd>
+            <dd className="text-2xl font-semibold">
+              {formatCents(balance.shared.cents / 2)}
+            </dd>
           </div>
         </dl>
         <SplitBar
@@ -114,7 +117,7 @@ export default function MonthSummary({ account }: { account: MonthlyAccount }) {
             <div key={id} className="flex items-center gap-2">
               <span
                 aria-hidden
-                className={`size-3 rounded-full ${PERSON_FILL[id]}`}
+                className={`size-3 rounded-full ${PAYER_FILL[id]}`}
               />
               <dt>{name} ha pagado</dt>
               <dd className="ml-auto font-semibold tabular-nums">
@@ -122,6 +125,21 @@ export default function MonthSummary({ account }: { account: MonthlyAccount }) {
               </dd>
             </div>
           ))}
+          {balance.paid.comun.cents !== 0 && (
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden
+                className={`size-3 rounded-full ${PAYER_FILL.comun}`}
+              />
+              <dt>
+                {JOINT_ACCOUNT.name}{' '}
+                <span className="text-muted text-sm">(no se reparte)</span>
+              </dt>
+              <dd className="ml-auto font-semibold tabular-nums">
+                {formatCents(balance.paid.comun.cents)}
+              </dd>
+            </div>
+          )}
         </dl>
       </div>
     </section>

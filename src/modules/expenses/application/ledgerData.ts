@@ -12,12 +12,14 @@ import { Money } from '../domain/Money'
 import { Month } from '../domain/Month'
 import type { Payment } from '../domain/MonthlyAccount'
 import type { Settlement } from '../domain/MonthlyBalance'
+import { PAYERS } from '../domain/Payer'
 import { PEOPLE } from '../domain/Person'
 
 /**
  * The accounts as plain JSON, to send them and to keep them on the device.
  * Installed apps can be some versions behind the server: add fields as
- * optional and never change the meaning of the existing ones.
+ * optional and never change the meaning of the existing ones. A new category or
+ * payer stops them from syncing, without losing anything, until they update.
  */
 export class InvalidData extends Error {}
 
@@ -158,12 +160,12 @@ function readResult(data: unknown): ChangeResult {
 }
 
 function expenseToData(expense: Expense) {
-  const { id, month, day, person, category, amount } = expense
+  const { id, month, day, payer, category, amount } = expense
   return {
     id,
     month: month.toString(),
     day,
-    person,
+    person: payer,
     category,
     cents: amount.cents,
     comment: expense.comment,
@@ -184,7 +186,7 @@ function readExpense(data: unknown): Expense {
     id,
     month: readMonth(month),
     day: day === null ? null : readDay(day),
-    person: readOneOf(person, ids(PEOPLE)),
+    payer: readOneOf(person, ids(PAYERS)),
     category: readOneOf(category, ids(CATEGORIES)),
     amount,
     comment: typeof comment === 'string' && comment ? comment : null,

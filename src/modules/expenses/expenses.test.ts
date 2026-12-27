@@ -170,6 +170,25 @@ describe('monthly balance', () => {
     })
   })
 
+  it('adds the joint account to the total without splitting it', () => {
+    const { added } = importKeepNote(
+      'Luz:\n- Carlos: 10€\nAgua:\n- Inés: 40€',
+      []
+    )
+    const balance = new MonthlyAccount(
+      december,
+      added.map((draft) =>
+        draft.category === 'agua' ? { ...draft, payer: 'comun' } : draft
+      )
+    ).balance()
+    expect(balance.total.cents).toBe(5000)
+    expect(balance.shared.cents).toBe(1000)
+    expect(balance.settlement).toMatchObject({
+      to: 'carlos',
+      amount: { cents: 500 },
+    })
+  })
+
   it('needs no settlement when both paid the same, give or take a cent', () => {
     const { settlement } = balanceOf(
       'Luz:\n- Carlos: 10,01€\nAgua:\n- Inés: 10€'

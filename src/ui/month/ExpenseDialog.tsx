@@ -6,11 +6,11 @@ import { parseAmount } from '@/modules/expenses/domain/AmountExpression'
 import { CATEGORIES, type CategoryId } from '@/modules/expenses/domain/Category'
 import type { Expense } from '@/modules/expenses/domain/Expense'
 import { Month } from '@/modules/expenses/domain/Month'
-import { PEOPLE, type PersonId } from '@/modules/expenses/domain/Person'
+import { PAYERS, type PayerId } from '@/modules/expenses/domain/Payer'
 import { formatMonthName } from '@/ui/format'
 import { useLedger } from '@/ui/ledger/LedgerProvider'
 import { CATEGORY_ICONS } from './categoryIcons'
-import { PERSON_FILL } from './SplitBar'
+import { PAYER_FILL } from './SplitBar'
 
 interface ExpenseDialogProps {
   /** Null to add a new one. */
@@ -67,7 +67,7 @@ export default function ExpenseDialog({
     }
     const isRefund = form.has('refund') || amount.cents < 0
     const isNegative = amount.cents < 0
-    const person = text('person') as PersonId
+    const payer = text('payer') as PayerId
     const [, monthText, dayText] = text('date').match(/^(.{7})-(.{2})$/) ?? []
     const chosenMonth = Month.parse(monthText ?? '') ?? expense?.month ?? month
 
@@ -77,7 +77,7 @@ export default function ExpenseDialog({
           id,
           month: chosenMonth,
           day: dayText ? Number(dayText) : null,
-          person,
+          payer,
           category: text('category') as CategoryId,
           amount: isRefund !== isNegative ? amount.negate() : amount,
           comment: text('comment').trim() || null,
@@ -90,7 +90,7 @@ export default function ExpenseDialog({
       setError('No se ha podido guardar en este dispositivo.')
       return
     }
-    localStorage.setItem(LAST_PERSON_KEY, person)
+    if (payer !== 'comun') localStorage.setItem(LAST_PERSON_KEY, payer)
     onSaved(chosenMonth)
     close()
   }
@@ -190,21 +190,25 @@ export default function ExpenseDialog({
         <fieldset>
           <legend className="mb-1.5 font-medium">¿Quién ha pagado?</legend>
           <div className="grid grid-cols-2 gap-2">
-            {PEOPLE.map(({ id, name }) => (
+            {PAYERS.map(({ id, name }) => (
               <Option
                 key={id}
-                name="person"
+                name="payer"
                 value={id}
                 isDefault={
                   id ===
-                  (expense?.person ?? localStorage.getItem(LAST_PERSON_KEY))
+                  (expense?.payer ?? localStorage.getItem(LAST_PERSON_KEY))
                 }
+                className={id === 'comun' ? 'col-span-2' : ''}
               >
                 <span
                   aria-hidden
-                  className={`size-3 rounded-full ${PERSON_FILL[id]}`}
+                  className={`size-3 rounded-full ${PAYER_FILL[id]}`}
                 />
                 {name}
+                {id === 'comun' && (
+                  <span className="text-sm font-normal">(no se reparte)</span>
+                )}
               </Option>
             ))}
           </div>

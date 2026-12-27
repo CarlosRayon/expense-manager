@@ -16,6 +16,8 @@ src/app, src/ui, src/proxy.ts          entrega (Next.js y React)
 ```
 
 - Las dependencias apuntan hacia dentro; ESLint lo comprueba.
+- Un gasto lo paga una persona o la cuenta común (`PayerId`). Lo de la cuenta común
+  suma en el mes, pero no se reparte ni genera deuda.
 - El dinero se maneja con `Money` (céntimos enteros), nunca con decimales.
 - Al leer una nota nada se descarta en silencio: lo dudoso se avisa (`issues`).
 - Todas las rutas son privadas por defecto (`src/proxy.ts`). Además, cada página y
@@ -49,8 +51,8 @@ envía la cola y recibe la foto completa del servidor.
 
 - Colores solo mediante los tokens de `src/app/globals.css`, que ya resuelven
   claro y oscuro. Nada de `bg-white` o `text-gray-600`.
-- Cada persona tiene su color (`carlos`, `ines`) en toda la app, gráficos
-  incluidos. El color nunca va solo: siempre con nombre e importe escritos.
+- Cada persona y la cuenta común tienen su color (`carlos`, `ines`, `comun`) en
+  toda la app, gráficos incluidos. El color nunca va solo: siempre con nombre e importe escritos.
 - Una carpeta por sección en `src/ui/<sección>`; `AppHeader` es común.
 
 ## Datos

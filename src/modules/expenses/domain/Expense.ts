@@ -1,10 +1,10 @@
 import type { CategoryId } from './Category'
 import type { Money } from './Money'
 import type { Month } from './Month'
-import type { PersonId } from './Person'
+import type { PayerId } from './Payer'
 
 export interface ExpenseDraft {
-  person: PersonId
+  payer: PayerId
   category: CategoryId
   /** Negative for refunds, never zero. */
   amount: Money
@@ -31,7 +31,7 @@ export function isSameExpense(one: Expense, other: Expense): boolean {
     one.id === other.id &&
     one.month.toString() === other.month.toString() &&
     one.day === other.day &&
-    one.person === other.person &&
+    one.payer === other.payer &&
     one.category === other.category &&
     one.amount.cents === other.amount.cents &&
     one.comment === other.comment &&
