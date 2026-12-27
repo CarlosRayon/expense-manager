@@ -1,4 +1,4 @@
-import { Clock, Plus, Repeat } from 'lucide-react'
+import { Clock, Download, Plus, Repeat } from 'lucide-react'
 import { CATEGORIES, type CategoryId } from '@/modules/expenses/domain/Category'
 import type { Expense } from '@/modules/expenses/domain/Expense'
 import type { MonthlyAccount } from '@/modules/expenses/domain/MonthlyAccount'
@@ -18,6 +18,7 @@ interface CategoryListProps {
   unsent: Set<string>
   onAdd: (category: CategoryId) => void
   onEdit: (expense: Expense) => void
+  onExport: () => void
 }
 
 export default function CategoryList({
@@ -25,6 +26,7 @@ export default function CategoryList({
   unsent,
   onAdd,
   onEdit,
+  onExport,
 }: CategoryListProps) {
   const totals = account.balance().categories.map(({ category, paid }) => ({
     category,
@@ -38,9 +40,17 @@ export default function CategoryList({
       aria-labelledby="categories-title"
       className="card px-4 py-2 md:px-6"
     >
-      <h2 id="categories-title" className="pt-4 pb-2 text-xl font-bold">
-        Gastos por concepto
-      </h2>
+      <div className="flex min-h-11 items-center justify-between gap-3 pt-3 pb-1">
+        <h2 id="categories-title" className="text-xl font-bold">
+          Gastos por concepto
+        </h2>
+        {account.expenses.length > 0 && (
+          <button onClick={onExport} className="button-secondary">
+            <Download aria-hidden className="size-4" />
+            Exportar
+          </button>
+        )}
+      </div>
       <ul className="divide-line divide-y">
         {totals.map(({ category: id, paid, cents }) => {
           const category = CATEGORIES.find((category) => category.id === id)!
@@ -48,8 +58,7 @@ export default function CategoryList({
           const expenses = account.expenses.filter(
             (expense) => expense.category === id
           )
-          const paidBy = (payer: PayerId) =>
-            expenses.filter((expense) => expense.payer === payer)
+          const paidBy = (payer: PayerId) => account.expensesOf(payer, id)
           const hasShared = expenses.some(({ payer }) => payer !== 'comun')
           return (
             <li

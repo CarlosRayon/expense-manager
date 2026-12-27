@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { importKeepNote } from './application/importKeepNote'
+import { monthToCsv } from './application/monthCsv'
 import { parseAmount, parseAmountExpression } from './domain/AmountExpression'
 import { parseKeepNote } from './domain/KeepNote'
+import type { Expense } from './domain/Expense'
+import { Money } from './domain/Money'
 import { Month } from './domain/Month'
 import { MonthlyAccount } from './domain/MonthlyAccount'
 
@@ -194,6 +197,47 @@ describe('monthly balance', () => {
       'Luz:\n- Carlos: 10,01€\nAgua:\n- Inés: 10€'
     )
     expect(settlement).toBeNull()
+  })
+})
+
+describe('month in a csv', () => {
+  const water: Expense = {
+    id: '1',
+    month: december,
+    day: 5,
+    payer: 'comun',
+    category: 'agua',
+    amount: Money.fromCents(4000),
+    comment: null,
+    isRecurring: true,
+    createdAt: new Date(),
+  }
+
+  it('has one line per expense, in the order of the screen', () => {
+    const csv = monthToCsv(
+      new MonthlyAccount(december, [
+        water,
+        {
+          ...water,
+          day: null,
+          payer: 'ines',
+          category: 'luz',
+          amount: Money.fromCents(-123450),
+          comment: 'ajuste | "final"',
+          isRecurring: undefined,
+        },
+        { ...water, payer: 'carlos', comment: 'garrafas' },
+      ])
+    )
+    expect(csv).toBe(
+      [
+        '\uFEFFMes|Día|Concepto|Pagado por|Importe|Comentario|Fijo cada mes',
+        '2026-12||Luz|Inés|-1234,50|"ajuste | ""final"""|No',
+        '2026-12|5|Agua|Carlos|40,00|garrafas|Sí',
+        '2026-12|5|Agua|Cuenta común|40,00||Sí',
+        '',
+      ].join('\r\n')
+    )
   })
 })
 
