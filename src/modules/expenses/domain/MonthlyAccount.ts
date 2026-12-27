@@ -23,16 +23,16 @@ export class MonthlyAccount<T extends ExpenseDraft = ExpenseDraft> {
     readonly payment: Payment | null = null
   ) {}
 
+  /** What someone paid in a category, one by one. */
+  expensesOf(payer: PayerId, category: CategoryId): T[] {
+    return this.expenses.filter(
+      (expense) => expense.payer === payer && expense.category === category
+    )
+  }
+
   balance(): MonthlyBalance {
     const paidBy = (payer: PayerId, category: CategoryId) =>
-      Money.sum(
-        this.expenses
-          .filter(
-            (expense) =>
-              expense.payer === payer && expense.category === category
-          )
-          .map(({ amount }) => amount)
-      )
+      Money.sum(this.expensesOf(payer, category).map(({ amount }) => amount))
 
     return balanceMonth(
       CATEGORIES.map(({ id }) => ({

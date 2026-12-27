@@ -1,5 +1,6 @@
 import { CATEGORIES, type CategoryId } from '@/modules/expenses/domain/Category'
 import type { Expense } from '@/modules/expenses/domain/Expense'
+import type { MonthlyAccount } from '@/modules/expenses/domain/MonthlyAccount'
 import { PAYERS, type PayerId } from '@/modules/expenses/domain/Payer'
 
 const euros = new Intl.NumberFormat('es-ES', {
@@ -36,6 +37,23 @@ export const nameOf = (id: PayerId) =>
 
 export const labelOf = (id: CategoryId) =>
   CATEGORIES.find((category) => category.id === id)!.label
+
+/** Who owes whom and, when something was already paid, who paid it. */
+export function describeDebt(account: MonthlyAccount) {
+  const { payment } = account
+  const debt = account.outstanding()
+  const title = debt
+    ? `${nameOf(debt.from)} debe a ${nameOf(debt.to)}`
+    : payment
+      ? 'Cuentas saldadas'
+      : account.balance().total.cents === 0
+        ? 'Todavía no hay gastos'
+        : 'Nadie debe nada'
+  const detail =
+    payment &&
+    `${nameOf(payment.from)} ya pagó ${formatCents(payment.amount.cents)} a ${nameOf(payment.to)}.`
+  return { title, detail }
+}
 
 /** "28,77 €, Compras, Carlos, 26 de diciembre de 2026 (cena)". */
 export function describeExpense(expense: Expense): string {

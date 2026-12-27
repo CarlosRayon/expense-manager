@@ -6,7 +6,7 @@ import type { SettleResult } from '@/modules/expenses/application/SettleFromDevi
 import type { MonthlyAccount } from '@/modules/expenses/domain/MonthlyAccount'
 import { JOINT_ACCOUNT, PAYERS } from '@/modules/expenses/domain/Payer'
 import { PEOPLE } from '@/modules/expenses/domain/Person'
-import { formatCents, nameOf } from '@/ui/format'
+import { describeDebt, formatCents } from '@/ui/format'
 import { useLedger } from '@/ui/ledger/LedgerProvider'
 import SplitBar, { PAYER_FILL } from './SplitBar'
 
@@ -26,6 +26,7 @@ export default function MonthSummary({ account }: { account: MonthlyAccount }) {
   const { month, payment } = account
   const balance = account.balance()
   const debt = account.outstanding()
+  const { title, detail } = describeDebt(account)
 
   // The connection may be back, or the other person may have just paid.
   const isStillTrue =
@@ -57,24 +58,11 @@ export default function MonthSummary({ account }: { account: MonthlyAccount }) {
     >
       <div className="flex flex-col items-start">
         {(debt || payment) && <StatusPill isSettled={debt === null} />}
-        <p className="mt-4 text-lg font-medium">
-          {debt
-            ? `${nameOf(debt.from)} debe a ${nameOf(debt.to)}`
-            : payment
-              ? 'Cuentas saldadas'
-              : total === 0
-                ? 'Todavía no hay gastos'
-                : 'Nadie debe nada'}
-        </p>
+        <p className="mt-4 text-lg font-medium">{title}</p>
         <p className="text-5xl font-bold tracking-tight sm:text-6xl">
           {formatCents(debt?.amount.cents ?? 0)}
         </p>
-        {payment && (
-          <p className="text-muted mt-2">
-            {nameOf(payment.from)} ya pagó {formatCents(payment.amount.cents)} a{' '}
-            {nameOf(payment.to)}.
-          </p>
-        )}
+        {detail && <p className="text-muted mt-2">{detail}</p>}
         {(debt || payment) && (
           <button
             onClick={handleSettle}

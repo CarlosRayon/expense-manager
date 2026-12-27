@@ -56,6 +56,8 @@ envía la cola y recibe la foto completa del servidor.
   claro y oscuro. Nada de `bg-white` o `text-gray-600`.
 - Cada persona y la cuenta común tienen su color (`carlos`, `ines`, `comun`) en
   toda la app, gráficos incluidos. El color nunca va solo: siempre con nombre e importe escritos.
+- Exportar un mes (`monthCsv.ts`, `monthImage.ts`) se hace en el dispositivo, para
+  que funcione sin conexión.
 - Una carpeta por sección en `src/ui/<sección>`; `AppHeader` es común.
 
 ## Datos

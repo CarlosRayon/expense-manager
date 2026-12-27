@@ -12,7 +12,9 @@
   }
 }
 
-:root {
+/* Also where data-theme is, so that a part of the page can have its own. */
+:root,
+[data-theme] {
   color-scheme: light dark;
 
   --canvas: light-dark(#f3f5f2, #111412);

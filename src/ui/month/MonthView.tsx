@@ -12,6 +12,7 @@ import {
 import { useLedger } from '@/ui/ledger/LedgerProvider'
 import CategoryList from './CategoryList'
 import ExpenseDialog from './ExpenseDialog'
+import ExportDialog from './ExportDialog'
 import KeepImporter from './KeepImporter'
 import MonthPicker from './MonthPicker'
 import MonthSummary from './MonthSummary'
@@ -24,6 +25,7 @@ export default function MonthView() {
   // Null follows the calendar, also when the app stays open for days.
   const [selected, setSelected] = useState<Month | null>(null)
   const [editing, setEditing] = useState<Editing | null>(null)
+  const [isExporting, setIsExporting] = useState(false)
 
   const isFirstDownload = sync === 'syncing' && !ledger?.syncedAt
   if (!ledger || isFirstDownload) {
@@ -65,6 +67,7 @@ export default function MonthView() {
           unsent={new Set(ledger.changes.map(({ expense }) => expense.id))}
           onAdd={(category) => setEditing({ category })}
           onEdit={(expense) => setEditing({ expense })}
+          onExport={() => setIsExporting(true)}
         />
         <KeepImporter key={`note-${month}`} account={account} />
       </div>
@@ -84,6 +87,9 @@ export default function MonthView() {
           onSaved={select}
           onClose={() => setEditing(null)}
         />
+      )}
+      {isExporting && (
+        <ExportDialog account={account} onClose={() => setIsExporting(false)} />
       )}
     </>
   )
