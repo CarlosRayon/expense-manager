@@ -1,4 +1,9 @@
-import { CalendarDays, type LucideIcon, Settings } from 'lucide-react'
+import {
+  CalendarDays,
+  ChartColumn,
+  type LucideIcon,
+  Settings,
+} from 'lucide-react'
 
 export interface Section {
   href: string
@@ -12,5 +17,6 @@ export interface Section {
  */
 export const SECTIONS: readonly Section[] = [
   { href: '/', label: 'Mes', icon: CalendarDays },
+  { href: '/graficos', label: 'Gráficos', icon: ChartColumn },
   { href: '/ajustes', label: 'Ajustes', icon: Settings },
 ]

@@ -11,7 +11,7 @@ import { PEOPLE } from '@/modules/expenses/domain/Person'
 import { type Tag, tagOf } from '@/modules/expenses/domain/Tag'
 import { CATEGORY_ICONS } from '@/ui/categoryIcons'
 import { describeExpense, formatCents } from '@/ui/format'
-import SplitBar, { PAYER_FILL } from './SplitBar'
+import SplitBar, { PAYER_FILL } from '@/ui/SplitBar'
 
 interface CategoryListProps {
   account: MonthlyAccount<Expense>

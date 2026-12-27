@@ -31,6 +31,8 @@ interface LedgerContextValue {
   /** Deleted ones included: some expenses may still have them. */
   tags: Tag[]
   sync: 'syncing' | SyncResult
+  /** Nothing to show yet: it is being read, or downloaded for the first time. */
+  isLoading: boolean
   /** The device does not let the app keep anything. */
   isBroken: boolean
   save: (expenses: Expense[]) => Promise<void>
@@ -115,6 +117,7 @@ export default function LedgerProvider({ children }: { children: ReactNode }) {
       expenses: ledger ? currentExpenses(ledger) : [],
       tags: ledger ? currentTags(ledger) : [],
       sync,
+      isLoading: !ledger || (sync === 'syncing' && !ledger.syncedAt),
       isBroken,
       save: (expenses) =>
         change(deviceUseCases().changeExpenses.save(expenses)),

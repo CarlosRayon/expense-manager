@@ -66,13 +66,16 @@ export function outstandingAfter(
   settlement: Settlement | null,
   payment: Settlement | null
 ): Settlement | null {
-  const owedByCarlos = signed(settlement) - signed(payment)
-  if (owedByCarlos === 0) return null
+  return fromSigned(signed(settlement) - signed(payment))
+}
 
-  const amount = Money.fromCents(Math.abs(owedByCarlos))
-  return owedByCarlos > 0
-    ? { from: 'carlos', to: 'ines', amount }
-    : { from: 'ines', to: 'carlos', amount }
+/** All of them in one. Those in opposite directions cancel each other out. */
+export function addSettlements(
+  settlements: readonly (Settlement | null)[]
+): Settlement | null {
+  return fromSigned(
+    settlements.reduce((sum, settlement) => sum + signed(settlement), 0)
+  )
 }
 
 export function isSameSettlement(
@@ -87,4 +90,13 @@ function signed(settlement: Settlement | null): number {
   if (!settlement) return 0
   const { from, amount } = settlement
   return from === 'carlos' ? amount.cents : -amount.cents
+}
+
+function fromSigned(cents: number): Settlement | null {
+  if (cents === 0) return null
+
+  const amount = Money.fromCents(Math.abs(cents))
+  return cents > 0
+    ? { from: 'carlos', to: 'ines', amount }
+    : { from: 'ines', to: 'carlos', amount }
 }

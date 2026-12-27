@@ -1,7 +1,7 @@
 import { createSerwistRoute } from '@serwist/turbopack'
 
 /** The private pages, to open them without connection. None has any data. */
-const PAGES = ['/', '/ajustes', '/ajustes/etiquetas']
+const PAGES = ['/', '/graficos', '/ajustes', '/ajustes/etiquetas']
 
 const revision = crypto.randomUUID()
 

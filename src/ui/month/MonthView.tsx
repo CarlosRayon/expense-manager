@@ -1,6 +1,7 @@
 'use client'
 
 import { Plus } from 'lucide-react'
+import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import type { CategoryId } from '@/modules/expenses/domain/Category'
 import type { Expense } from '@/modules/expenses/domain/Expense'
@@ -10,37 +11,33 @@ import {
   accountsByMonth,
 } from '@/modules/expenses/domain/accountsByMonth'
 import { useLedger } from '@/ui/ledger/LedgerProvider'
+import LoadingExpenses from '@/ui/ledger/LoadingExpenses'
 import CategoryList from './CategoryList'
 import ExpenseDialog from './ExpenseDialog'
 import ExportDialog from './ExportDialog'
 import KeepImporter from './KeepImporter'
 import MonthPicker from './MonthPicker'
 import MonthSummary from './MonthSummary'
+import { monthHref } from './monthHref'
 import PendingMonths from './PendingMonths'
 
 type Editing = { expense: Expense } | { category: CategoryId | null }
 
 export default function MonthView() {
-  const { ledger, expenses, tags, sync } = useLedger()
-  // Null follows the calendar, also when the app stays open for days.
-  const [selected, setSelected] = useState<Month | null>(null)
+  const { ledger, expenses, tags, isLoading } = useLedger()
+  // In the address, so that other sections can lead to a month. Without it the
+  // calendar is followed, also when the app stays open for days.
+  const selected = Month.parse(useSearchParams().get('mes') ?? '')
   const [editing, setEditing] = useState<Editing | null>(null)
   const [isExporting, setIsExporting] = useState(false)
 
-  const isFirstDownload = sync === 'syncing' && !ledger?.syncedAt
-  if (!ledger || isFirstDownload) {
-    return (
-      <p role="status" className="text-muted py-24 text-center">
-        Cargando gastos…
-      </p>
-    )
-  }
+  if (!ledger || isLoading) return <LoadingExpenses />
 
   const today = new Date()
   const currentMonth = Month.of(today)
   const month = selected ?? currentMonth
   const select = (month: Month) =>
-    setSelected(month.toString() === currentMonth.toString() ? null : month)
+    window.history.replaceState(null, '', monthHref(month, currentMonth))
 
   const account = accountOf(month, expenses, ledger.payments)
   const accounts = accountsByMonth(expenses, ledger.payments)

@@ -34,6 +34,10 @@
   --ines: light-dark(#d9622b, #d9703a);
   --comun: light-dark(#00a085, #2bb39a);
 
+  /* What is not of anyone in a chart. The soft one is for what is incomplete. */
+  --bar: color-mix(in oklab, var(--ink) 55%, var(--surface));
+  --bar-soft: color-mix(in oklab, var(--ink) 28%, var(--surface));
+
   --good: light-dark(#1d7145, #6fcf97);
   --good-surface: light-dark(#e3f3e9, #1c3327);
   --warn: light-dark(#805300, #f0c268);
@@ -63,6 +67,8 @@
   --color-carlos: var(--carlos);
   --color-ines: var(--ines);
   --color-comun: var(--comun);
+  --color-bar: var(--bar);
+  --color-bar-soft: var(--bar-soft);
   --color-good: var(--good);
   --color-good-surface: var(--good-surface);
   --color-warn: var(--warn);
