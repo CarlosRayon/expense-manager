@@ -2,6 +2,7 @@ import { CATEGORIES } from '@/modules/expenses/domain/Category'
 import type { Expense } from '@/modules/expenses/domain/Expense'
 import type { MonthlyAccount } from '@/modules/expenses/domain/MonthlyAccount'
 import { PAYERS, type PayerId } from '@/modules/expenses/domain/Payer'
+import { type Tag, tagOf } from '@/modules/expenses/domain/Tag'
 import { describeDebt, formatCents, formatMonth } from '@/ui/format'
 
 const WIDTH = 540
@@ -19,7 +20,8 @@ interface Style {
 
 /** The whole month in a PNG, drawn on the device so that it works offline. */
 export async function drawMonth(
-  account: MonthlyAccount<Expense>
+  account: MonthlyAccount<Expense>,
+  tags: readonly Tag[]
 ): Promise<Blob> {
   await document.fonts.ready
   const style = readStyle()
@@ -28,11 +30,11 @@ export async function drawMonth(
   if (!context) throw new Error('This browser cannot draw images')
 
   // The first time is only to know the height. Changing it erases everything.
-  const height = Math.ceil(paint(context, style, account))
+  const height = Math.ceil(paint(context, style, account, tags))
   canvas.width = WIDTH * SCALE
   canvas.height = height * SCALE
   context.scale(SCALE, SCALE)
-  paint(context, style, account)
+  paint(context, style, account, tags)
 
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) =>
@@ -45,7 +47,8 @@ export async function drawMonth(
 function paint(
   context: CanvasRenderingContext2D,
   { colors, fontFamily }: Style,
-  account: MonthlyAccount<Expense>
+  account: MonthlyAccount<Expense>,
+  tags: readonly Tag[]
 ): number {
   const balance = account.balance()
   const { title, detail } = describeDebt(account)
@@ -155,11 +158,12 @@ function paint(
     for (const { id, name, expenses, cents } of totals) {
       y += 26
       writePayer(id, name, cents, 15)
-      // On its own and without comment it would repeat the total.
-      if (expenses.length === 1 && !expenses[0].comment) continue
+      // On its own and without anything else it would repeat the total.
+      const [first, ...others] = expenses
+      if (others.length === 0 && !first.comment && !tagOf(first, tags)) continue
       setFont(14)
       const start = MARGIN + 20
-      for (const line of wrap(context, addUp(expenses), RIGHT - start)) {
+      for (const line of wrap(context, addUp(expenses, tags), RIGHT - start)) {
         y += 20
         write(line, start, { size: 14, color: 'muted' })
       }
@@ -168,12 +172,21 @@ function paint(
   return y + MARGIN
 }
 
-/** "50,00 € (cena) + 5,70 € − 10,00 €", like in the note. */
-const addUp = (expenses: Expense[]) =>
+/** "50,00 € Tapeo (cena) + 5,70 € − 10,00 €", like in the note. */
+const addUp = (expenses: Expense[], tags: readonly Tag[]) =>
   expenses
-    .map(({ amount: { cents }, comment }, index) => {
-      const sign = cents < 0 ? '− ' : index > 0 ? '+ ' : ''
-      return `${sign}${formatCents(Math.abs(cents))}${comment ? ` (${comment})` : ''}`
+    .map((expense, index) => {
+      const { comment } = expense
+      const { cents } = expense.amount
+      const tag = tagOf(expense, tags)
+      return [
+        cents < 0 ? '−' : index > 0 ? '+' : '',
+        formatCents(Math.abs(cents)),
+        tag?.name,
+        comment && `(${comment})`,
+      ]
+        .filter(Boolean)
+        .join(' ')
     })
     .join(' ')
 

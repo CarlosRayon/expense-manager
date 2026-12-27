@@ -22,6 +22,8 @@ export interface Expense extends ExpenseDraft {
    * an installed app too old to know about it.
    */
   isRecurring?: boolean
+  /** One at most. Also missing when it comes from an app that is too old. */
+  tagId?: string | null
   /** When it was written down. The copies of a recurring expense keep it. */
   createdAt: Date
 }
@@ -35,6 +37,7 @@ export function isSameExpense(one: Expense, other: Expense): boolean {
     one.category === other.category &&
     one.amount.cents === other.amount.cents &&
     one.comment === other.comment &&
-    Boolean(one.isRecurring) === Boolean(other.isRecurring)
+    Boolean(one.isRecurring) === Boolean(other.isRecurring) &&
+    (one.tagId ?? null) === (other.tagId ?? null)
   )
 }

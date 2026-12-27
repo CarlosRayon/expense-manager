@@ -42,6 +42,19 @@ export const monthlyAccounts = pgTable(
   ]
 )
 
+export const tags = pgTable(
+  'tags',
+  {
+    id: text().primaryKey(),
+    category: text().$type<CategoryId>().notNull(),
+    name: text().notNull(),
+    isDeleted: boolean('is_deleted').notNull().default(false),
+  },
+  (table) => [
+    check('name_is_valid', sql`char_length(${table.name}) between 1 and 30`),
+  ]
+)
+
 export const expenses = pgTable(
   'expenses',
   {
@@ -54,6 +67,7 @@ export const expenses = pgTable(
     category: text().$type<CategoryId>().notNull(),
     amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
     comment: text(),
+    tagId: text('tag_id').references(() => tags.id),
     /** Every new month gets a copy of the one of the month before. */
     isRecurring: boolean('is_recurring').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true })

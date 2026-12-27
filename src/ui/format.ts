@@ -2,6 +2,7 @@ import { CATEGORIES, type CategoryId } from '@/modules/expenses/domain/Category'
 import type { Expense } from '@/modules/expenses/domain/Expense'
 import type { MonthlyAccount } from '@/modules/expenses/domain/MonthlyAccount'
 import { PAYERS, type PayerId } from '@/modules/expenses/domain/Payer'
+import { type Tag, tagOf } from '@/modules/expenses/domain/Tag'
 
 const euros = new Intl.NumberFormat('es-ES', {
   style: 'currency',
@@ -38,6 +39,9 @@ export const nameOf = (id: PayerId) =>
 export const labelOf = (id: CategoryId) =>
   CATEGORIES.find((category) => category.id === id)!.label
 
+export const countExpenses = (count: number) =>
+  count === 1 ? '1 gasto' : `${count} gastos`
+
 /** Who owes whom and, when something was already paid, who paid it. */
 export function describeDebt(account: MonthlyAccount) {
   const { payment } = account
@@ -55,13 +59,18 @@ export function describeDebt(account: MonthlyAccount) {
   return { title, detail }
 }
 
-/** "28,77 €, Compras, Carlos, 26 de diciembre de 2026 (cena)". */
-export function describeExpense(expense: Expense): string {
+/** "28,77 €, Compras, Lidl, Carlos, 26 de diciembre de 2026 (cena)". */
+export function describeExpense(
+  expense: Expense,
+  tags: readonly Tag[]
+): string {
+  const tag = tagOf(expense, tags)
   const { amount, category, payer, day, month, comment, isRecurring } = expense
   const when = `${day ? `${day} de ` : ''}${formatMonth(month.toString())}`
   const text = [
     formatCents(amount.cents),
     labelOf(category),
+    ...(tag ? [tag.name] : []),
     nameOf(payer),
     when,
     ...(isRecurring ? ['fijo cada mes'] : []),

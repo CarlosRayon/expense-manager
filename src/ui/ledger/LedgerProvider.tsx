@@ -9,14 +9,18 @@ import {
   useMemo,
   useState,
 } from 'react'
+import type { RenameResult } from '@/modules/expenses/application/ManageTags'
 import type { SettleResult } from '@/modules/expenses/application/SettleFromDevice'
 import type { SyncResult } from '@/modules/expenses/application/SyncDevice'
+import type { CategoryId } from '@/modules/expenses/domain/Category'
 import {
   currentExpenses,
+  currentTags,
   type DeviceLedger,
 } from '@/modules/expenses/domain/DeviceLedger'
 import type { Expense } from '@/modules/expenses/domain/Expense'
 import type { SettleRequest } from '@/modules/expenses/domain/LedgerServer'
+import type { Tag } from '@/modules/expenses/domain/Tag'
 import { requestBackgroundSync } from '@/modules/expenses/infrastructure/device/backgroundSync'
 import { deviceUseCases } from '@/modules/expenses/infrastructure/device/container'
 
@@ -24,12 +28,18 @@ interface LedgerContextValue {
   /** Null while it is being read, and always on the server. */
   ledger: DeviceLedger | null
   expenses: Expense[]
+  /** Deleted ones included: some expenses may still have them. */
+  tags: Tag[]
   sync: 'syncing' | SyncResult
   /** The device does not let the app keep anything. */
   isBroken: boolean
   save: (expenses: Expense[]) => Promise<void>
   remove: (expenses: Expense[]) => Promise<void>
   resolve: (expenseId: string, keep: 'mine' | 'theirs') => Promise<void>
+  /** Null when the name is empty. */
+  createTag: (category: CategoryId, name: string) => Promise<Tag | null>
+  renameTag: (tag: Tag, name: string) => Promise<RenameResult>
+  removeTag: (tag: Tag) => Promise<void>
   settle: (request: SettleRequest) => Promise<SettleResult>
   /** Deletes the copy of the device. */
   forget: () => Promise<void>
@@ -95,13 +105,15 @@ export default function LedgerProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo((): LedgerContextValue => {
     /** Safe on the device first, sent right after without waiting for it. */
-    const change = async (work: Promise<void>) => {
-      await work
+    const change = async <T,>(work: Promise<T>): Promise<T> => {
+      const result = await work
       void syncNow()
+      return result
     }
     return {
       ledger,
       expenses: ledger ? currentExpenses(ledger) : [],
+      tags: ledger ? currentTags(ledger) : [],
       sync,
       isBroken,
       save: (expenses) =>
@@ -110,6 +122,11 @@ export default function LedgerProvider({ children }: { children: ReactNode }) {
         change(deviceUseCases().changeExpenses.remove(expenses)),
       resolve: (expenseId, keep) =>
         change(deviceUseCases().changeExpenses.resolve(expenseId, keep)),
+      createTag: (category, name) =>
+        change(deviceUseCases().manageTags.create(category, name)),
+      renameTag: (tag, name) =>
+        change(deviceUseCases().manageTags.rename(tag, name)),
+      removeTag: (tag) => change(deviceUseCases().manageTags.remove(tag)),
       settle: async (request) => {
         const result = await deviceUseCases().settleMonth.execute(request)
         const hasAnswered = result === 'done' || result === 'changed'

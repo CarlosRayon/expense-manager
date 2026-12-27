@@ -18,6 +18,8 @@ src/app, src/ui, src/proxy.ts          entrega (Next.js y React)
 - Las dependencias apuntan hacia dentro; ESLint lo comprueba.
 - Un gasto lo paga una persona o la cuenta común (`PayerId`). Lo de la cuenta común
   suma en el mes, pero no se reparte ni genera deuda.
+- Una etiqueta (`Tag`) pertenece a un concepto, y un gasto lleva una como mucho: así
+  las de un concepto suman su total. El gasto guarda su `id`, no el nombre.
 - El dinero se maneja con `Money` (céntimos enteros), nunca con decimales.
 - Al leer una nota nada se descarta en silencio: lo dudoso se avisa (`issues`).
 - Todas las rutas son privadas por defecto (`src/proxy.ts`). Además, cada página y
@@ -39,7 +41,10 @@ envía la cola y recibe la foto completa del servidor.
   reintentar no duplica. No añadas nada que sustituya varios gastos de golpe.
 - `applyChange` decide en el servidor: un cambio sobre una revisión que el
   dispositivo no había visto es un conflicto y lo resuelve el usuario.
-- Los borrados se marcan (`is_deleted`), no se eliminan.
+- Los borrados se marcan (`is_deleted`), no se eliminan. Una etiqueta borrada deja de
+  ofrecerse, pero los gastos que la tienen la conservan.
+- Las etiquetas van en su propia cola (`tagChanges`) y gana la última en llegar. Su
+  `id` sale del primer nombre, para que dos móviles sin conexión creen la misma.
 - Los gastos fijos (`isRecurring`) los copia al mes nuevo solo el servidor, al
   sincronizar (`missingCopies`). El `id` de la copia sale del gasto del mes
   anterior, así que nunca se repite. Los meses pasados no cambian.
@@ -47,8 +52,9 @@ envía la cola y recibe la foto completa del servidor.
 - Una app instalada puede ir varias versiones por detrás: `/api/*` y
   `ledgerData.ts` deben seguir entendiendo lo que enviaban las anteriores. Desde
   las páginas privadas usa route handlers, no server actions.
-- La página `/` se guarda en el dispositivo (`src/app/sw.ts`): nunca debe llevar
-  datos dentro. Lo que dependa de la fecha o del dispositivo se calcula en él.
+- Las páginas de `src/app/(private)` se guardan en el dispositivo (`src/app/sw.ts`):
+  nunca deben llevar datos dentro. Lo que dependa de la fecha o del dispositivo se
+  calcula en él. Una página nueva se añade también a `PAGES`, en `src/app/serwist`.
 
 ## Diseño
 
@@ -58,7 +64,8 @@ envía la cola y recibe la foto completa del servidor.
   toda la app, gráficos incluidos. El color nunca va solo: siempre con nombre e importe escritos.
 - Exportar un mes (`monthCsv.ts`, `monthImage.ts`) se hace en el dispositivo, para
   que funcione sin conexión.
-- Una carpeta por sección en `src/ui/<sección>`; `AppHeader` es común.
+- Una carpeta por sección en `src/ui/<sección>`. El menú sale de `SECTIONS`
+  (`src/ui/app/sections.ts`): barra inferior en el móvil y cabecera en escritorio.
 
 ## Datos
 

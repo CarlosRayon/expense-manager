@@ -1,6 +1,7 @@
 'use client'
 
 import { CloudCheck, CloudOff, CloudUpload } from 'lucide-react'
+import { changesToSend } from '@/modules/expenses/domain/DeviceLedger'
 import { useLedger } from './LedgerProvider'
 
 /** Says whether everything is safe on the server or still only here. */
@@ -8,7 +9,7 @@ export default function SyncStatus() {
   const { ledger, sync } = useLedger()
   if (!ledger) return null
 
-  const waiting = ledger.changes.filter(({ conflict }) => !conflict).length
+  const waiting = changesToSend(ledger).length + ledger.tagChanges.length
   const unsent = waiting > 0 ? ` · ${waiting} sin enviar` : ''
   const [Icon, text] =
     sync === 'offline'

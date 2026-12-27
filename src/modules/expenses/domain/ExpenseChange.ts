@@ -37,10 +37,7 @@ export function applyChange(
     return { status: 'applied', current: { expense, isDeleted, revision: 1 } }
   }
 
-  const expense = {
-    ...change.expense,
-    isRecurring: change.expense.isRecurring ?? current.expense.isRecurring,
-  }
+  const expense = withWhatOldAppsMiss(change.expense, current.expense)
 
   // It had already arrived, but the answer never reached the device.
   if (isSameChange(current, { expense, isDeleted })) {
@@ -56,6 +53,14 @@ export function applyChange(
     status: 'applied',
     current: { expense, isDeleted, revision: current.revision + 1 },
   }
+}
+
+/** Old installed apps do not send what they do not know about. */
+function withWhatOldAppsMiss(expense: Expense, known: Expense): Expense {
+  const { isRecurring = known.isRecurring, tagId = known.tagId } = expense
+  const canKeepTag =
+    expense.tagId !== undefined || expense.category === known.category
+  return { ...expense, isRecurring, tagId: canKeepTag ? tagId : null }
 }
 
 type Content = Pick<ExpenseChange, 'expense' | 'isDeleted'>

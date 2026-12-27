@@ -6,6 +6,7 @@ import {
   type VersionedExpense,
 } from './ExpenseChange'
 import type { LedgerSnapshot } from './Ledger'
+import { isSameTag, mergeTags, type Tag } from './Tag'
 
 /**
  * The copy of the accounts that each device keeps. Changes are written here
@@ -14,6 +15,8 @@ import type { LedgerSnapshot } from './Ledger'
 export interface DeviceLedger extends LedgerSnapshot {
   /** One per expense at most. */
   changes: QueuedChange[]
+  /** Also waiting. The last one to arrive wins: it is only a name. */
+  tagChanges: Tag[]
   /** Null until the first contact with the server. */
   syncedAt: Date | null
 }
@@ -30,7 +33,9 @@ export interface SyncReply extends LedgerSnapshot {
 export const EMPTY_LEDGER: DeviceLedger = {
   expenses: [],
   payments: [],
+  tags: [],
   changes: [],
+  tagChanges: [],
   syncedAt: null,
 }
 
@@ -48,6 +53,20 @@ export function currentExpenses(ledger: DeviceLedger): Expense[] {
         (one.day ?? 0) - (other.day ?? 0) ||
         one.createdAt.getTime() - other.createdAt.getTime()
     )
+}
+
+/** Deleted ones included, with the changes that are waiting on top. */
+export const currentTags = ({ tags, tagChanges }: DeviceLedger): Tag[] =>
+  mergeTags(tags, tagChanges)
+
+export function countWaiting({ changes, tagChanges }: DeviceLedger): number {
+  return changes.length + tagChanges.length
+}
+
+export function changeTag(ledger: DeviceLedger, tag: Tag): DeviceLedger {
+  const isKnown = currentTags(ledger).some((known) => isSameTag(known, tag))
+  if (isKnown) return ledger
+  return { ...ledger, tagChanges: mergeTags(ledger.tagChanges, [tag]) }
 }
 
 export function changeExpense(
@@ -96,8 +115,12 @@ export function receive(
       ? []
       : [{ ...change, baseRevision: result.current.revision }]
   })
-  const { expenses, payments } = reply
-  return { expenses, payments, changes, syncedAt: now }
+  // They wait until they come back in the answer, just as they are here.
+  const tagChanges = ledger.tagChanges.filter(
+    (change) => !reply.tags.some((tag) => isSameTag(tag, change))
+  )
+  const { expenses, payments, tags } = reply
+  return { expenses, payments, tags, changes, tagChanges, syncedAt: now }
 }
 
 export function resolveConflict(

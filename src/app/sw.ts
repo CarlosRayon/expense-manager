@@ -14,7 +14,7 @@ interface SyncEvent extends ExtendableEvent {
 }
 
 const serwist = new Serwist({
-  // The page and all its files, so that it opens at once and offline. A new
+  // The pages and all their files, so that they open at once and offline. A new
   // version replaces them all together, only when it is completely downloaded.
   precacheEntries: self.__SW_MANIFEST,
   precacheOptions: {
@@ -23,7 +23,7 @@ const serwist = new Serwist({
     navigateFallbackAllowlist: [/^\/(\?.*)?$/],
     plugins: [
       {
-        // With the session expired "/" leads to the login page. Keep the
+        // With the session expired they lead to the login page. Keep the
         // version already installed instead of saving that.
         cacheWillUpdate: async ({ response }) =>
           response.ok && !response.redirected ? response : null,

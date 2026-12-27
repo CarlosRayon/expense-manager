@@ -1,23 +1,23 @@
 import {
-  changesToData,
   readSettleReply,
   readSyncReply,
   settleRequestToData,
+  syncRequestToData,
 } from '../../application/ledgerData'
 import type { SyncReply } from '../../domain/DeviceLedger'
-import type { ExpenseChange } from '../../domain/ExpenseChange'
 import {
   type LedgerServer,
   ServerUnavailable,
   type SettleReply,
   type SettleRequest,
+  type SyncRequest,
 } from '../../domain/LedgerServer'
 
 const TIMEOUT_IN_MS = 20_000
 
 export class HttpLedgerServer implements LedgerServer {
-  async sync(changes: ExpenseChange[]): Promise<SyncReply> {
-    return readSyncReply(await post('/api/sync', changesToData(changes)))
+  async sync(request: SyncRequest): Promise<SyncReply> {
+    return readSyncReply(await post('/api/sync', syncRequestToData(request)))
   }
 
   async settle(request: SettleRequest): Promise<SettleReply> {

@@ -75,11 +75,12 @@ function Version({
   expense: Expense
   isDeleted: boolean
 }) {
+  const { tags } = useLedger()
   return (
     <div>
       <dt className="inline">{label}: </dt>
       <dd className="inline font-semibold">
-        {isDeleted ? 'borrado' : describeExpense(expense)}
+        {isDeleted ? 'borrado' : describeExpense(expense, tags)}
       </dd>
     </div>
   )
