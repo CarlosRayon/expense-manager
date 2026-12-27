@@ -7,13 +7,18 @@ import type {
   VersionedExpense,
 } from '../domain/ExpenseChange'
 import type { LedgerSnapshot } from '../domain/Ledger'
-import type { SettleReply, SettleRequest } from '../domain/LedgerServer'
+import type {
+  SettleReply,
+  SettleRequest,
+  SyncRequest,
+} from '../domain/LedgerServer'
 import { Money } from '../domain/Money'
 import { Month } from '../domain/Month'
 import type { Payment } from '../domain/MonthlyAccount'
 import type { Settlement } from '../domain/MonthlyBalance'
 import { PAYERS } from '../domain/Payer'
 import { PEOPLE } from '../domain/Person'
+import { cleanTagName, type Tag } from '../domain/Tag'
 
 /**
  * The accounts as plain JSON, to send them and to keep them on the device.
@@ -23,12 +28,13 @@ import { PEOPLE } from '../domain/Person'
  */
 export class InvalidData extends Error {}
 
-export function changesToData(changes: readonly ExpenseChange[]) {
-  return { changes: changes.map(changeToData) }
+export function syncRequestToData({ changes, tags }: SyncRequest) {
+  return { changes: changes.map(changeToData), tags }
 }
 
-export function readChanges(data: unknown): ExpenseChange[] {
-  return readList(readObject(data).changes, readChange)
+export function readSyncRequest(data: unknown): SyncRequest {
+  const { changes, tags } = readObject(data)
+  return { changes: readList(changes, readChange), tags: readTags(tags) }
 }
 
 export function syncReplyToData(reply: SyncReply) {
@@ -75,12 +81,13 @@ export function deviceLedgerToData(ledger: DeviceLedger) {
       ...changeToData(change),
       conflict: change.conflict && versionedToData(change.conflict),
     })),
+    tagChanges: ledger.tagChanges,
     syncedAt: ledger.syncedAt?.toISOString() ?? null,
   }
 }
 
 export function readDeviceLedger(data: unknown): DeviceLedger {
-  const { changes, syncedAt } = readObject(data)
+  const { changes, tagChanges, syncedAt } = readObject(data)
   return {
     ...readSnapshot(data),
     changes: readList(changes, (item) => {
@@ -90,11 +97,12 @@ export function readDeviceLedger(data: unknown): DeviceLedger {
         conflict: conflict ? readVersioned(conflict) : null,
       }
     }),
+    tagChanges: readTags(tagChanges),
     syncedAt: syncedAt ? readDate(syncedAt) : null,
   }
 }
 
-function snapshotToData({ expenses, payments }: LedgerSnapshot) {
+function snapshotToData({ expenses, payments, tags }: LedgerSnapshot) {
   return {
     expenses: expenses.map(versionedToData),
     payments: payments.map((payment) => ({
@@ -102,11 +110,12 @@ function snapshotToData({ expenses, payments }: LedgerSnapshot) {
       month: payment.month.toString(),
       paidAt: payment.paidAt.toISOString(),
     })),
+    tags,
   }
 }
 
 function readSnapshot(data: unknown): LedgerSnapshot {
-  const { expenses, payments } = readObject(data)
+  const { expenses, payments, tags } = readObject(data)
   return {
     expenses: readList(expenses, readVersioned),
     payments: readList(payments, (item): Payment => {
@@ -117,6 +126,7 @@ function readSnapshot(data: unknown): LedgerSnapshot {
         paidAt: readDate(paidAt),
       }
     }),
+    tags: readTags(tags),
   }
 }
 
@@ -170,6 +180,7 @@ function expenseToData(expense: Expense) {
     cents: amount.cents,
     comment: expense.comment,
     isRecurring: expense.isRecurring,
+    tagId: expense.tagId,
     createdAt: expense.createdAt.toISOString(),
   }
 }
@@ -193,7 +204,29 @@ function readExpense(data: unknown): Expense {
     ...(typeof rest.isRecurring === 'boolean' && {
       isRecurring: rest.isRecurring,
     }),
+    ...((rest.tagId === null || typeof rest.tagId === 'string') && {
+      tagId: rest.tagId,
+    }),
     createdAt: readDate(rest.createdAt),
+  }
+}
+
+/** Missing in what the apps without tags sent or kept. */
+const readTags = (data: unknown): Tag[] => readList(data ?? [], readTag)
+
+function readTag(data: unknown): Tag {
+  const { id, category, name, isDeleted } = readObject(data)
+  if (typeof id !== 'string' || !id) {
+    throw new InvalidData('The tag has no valid id')
+  }
+  if (typeof name !== 'string' || cleanTagName(name) !== name) {
+    throw new InvalidData(`Unexpected name of a tag: ${name}`)
+  }
+  return {
+    id,
+    category: readOneOf(category, ids(CATEGORIES)),
+    name,
+    isDeleted: isDeleted === true,
   }
 }
 

@@ -1,5 +1,6 @@
 import { SystemClock } from '@/modules/shared/infrastructure/SystemClock'
 import { ChangeExpenses } from '../../application/ChangeExpenses'
+import { ManageTags } from '../../application/ManageTags'
 import { SettleFromDevice } from '../../application/SettleFromDevice'
 import { SyncDevice } from '../../application/SyncDevice'
 import { HttpLedgerServer } from './HttpLedgerServer'
@@ -24,6 +25,7 @@ function compose() {
   return {
     ledger: store,
     changeExpenses: new ChangeExpenses(store),
+    manageTags: new ManageTags(store),
     syncDevice,
     settleMonth: new SettleFromDevice(store, server, syncDevice, clock),
   }

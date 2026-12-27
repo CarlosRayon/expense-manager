@@ -21,7 +21,7 @@ import PendingMonths from './PendingMonths'
 type Editing = { expense: Expense } | { category: CategoryId | null }
 
 export default function MonthView() {
-  const { ledger, expenses, sync } = useLedger()
+  const { ledger, expenses, tags, sync } = useLedger()
   // Null follows the calendar, also when the app stays open for days.
   const [selected, setSelected] = useState<Month | null>(null)
   const [editing, setEditing] = useState<Editing | null>(null)
@@ -64,6 +64,7 @@ export default function MonthView() {
         <MonthSummary key={month.toString()} account={account} />
         <CategoryList
           account={account}
+          tags={tags}
           unsent={new Set(ledger.changes.map(({ expense }) => expense.id))}
           onAdd={(category) => setEditing({ category })}
           onEdit={(expense) => setEditing({ expense })}
@@ -73,7 +74,7 @@ export default function MonthView() {
       </div>
       <button
         onClick={() => setEditing({ category: null })}
-        className="button-primary fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 min-h-14 rounded-2xl shadow-lg md:right-8"
+        className="button-primary fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 min-h-14 rounded-2xl shadow-lg md:right-8 md:bottom-4"
       >
         <Plus aria-hidden className="size-5" />
         Añadir gasto
@@ -89,7 +90,11 @@ export default function MonthView() {
         />
       )}
       {isExporting && (
-        <ExportDialog account={account} onClose={() => setIsExporting(false)} />
+        <ExportDialog
+          account={account}
+          tags={tags}
+          onClose={() => setIsExporting(false)}
+        />
       )}
     </>
   )

@@ -1,11 +1,8 @@
 import type { Clock } from '@/modules/shared/domain/Clock'
 import type { SyncReply } from '../domain/DeviceLedger'
-import {
-  applyChange,
-  type ChangeResult,
-  type ExpenseChange,
-} from '../domain/ExpenseChange'
+import { applyChange, type ChangeResult } from '../domain/ExpenseChange'
 import { type Ledger, toSnapshot } from '../domain/Ledger'
+import type { SyncRequest } from '../domain/LedgerServer'
 import { Month } from '../domain/Month'
 import { type CopyId, missingCopies } from '../domain/recurringExpenses'
 
@@ -21,7 +18,7 @@ export class SyncLedger {
     private readonly copyId: CopyId
   ) {}
 
-  execute(changes: ExpenseChange[]): Promise<SyncReply> {
+  execute({ changes, tags }: SyncRequest): Promise<SyncReply> {
     return this.ledger.transaction(async (records) => {
       const known = new Map(
         (await records.expenses()).map((item) => [item.expense.id, item])
@@ -38,6 +35,7 @@ export class SyncLedger {
         Month.atHome(this.clock.now()),
         this.copyId
       )
+      await records.saveTags(tags)
       await records.saveExpenses([
         ...results
           .filter(({ status }) => status === 'applied')
@@ -46,7 +44,11 @@ export class SyncLedger {
       ])
       return {
         results,
-        ...toSnapshot([...known.values(), ...copies], await records.payments()),
+        ...toSnapshot(
+          [...known.values(), ...copies],
+          await records.payments(),
+          await records.tags()
+        ),
       }
     })
   }

@@ -5,30 +5,33 @@ import { migrate } from 'drizzle-orm/pglite/migrator'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChangeExpenses } from './application/ChangeExpenses'
 import {
-  changesToData,
   InvalidData,
-  readChanges,
   readSettleReply,
   readSettleRequest,
   readSyncReply,
+  readSyncRequest,
   settleReplyToData,
   settleRequestToData,
   syncReplyToData,
+  syncRequestToData,
 } from './application/ledgerData'
+import { ManageTags } from './application/ManageTags'
 import { SettleFromDevice } from './application/SettleFromDevice'
 import { SettleMonth } from './application/SettleMonth'
 import { SyncDevice } from './application/SyncDevice'
 import { SyncLedger } from './application/SyncLedger'
-import { currentExpenses } from './domain/DeviceLedger'
+import type { CategoryId } from './domain/Category'
+import { currentExpenses, currentTags } from './domain/DeviceLedger'
 import type { Expense } from './domain/Expense'
-import type { ExpenseChange } from './domain/ExpenseChange'
 import {
   type LedgerServer,
   ServerUnavailable,
   type SettleRequest,
+  type SyncRequest,
 } from './domain/LedgerServer'
 import { Money } from './domain/Money'
 import { Month } from './domain/Month'
+import { type Tag, tagOf, tagsInUse } from './domain/Tag'
 import { accountOf } from './domain/accountsByMonth'
 import { IndexedDbLedgerStore } from './infrastructure/device/IndexedDbLedgerStore'
 import { hashedCopyId } from './infrastructure/hashedCopyId'
@@ -56,9 +59,9 @@ class TestServer implements LedgerServer {
   /** Runs once, while the request is on its way. */
   meanwhile: (() => Promise<unknown>) | null = null
 
-  sync(changes: ExpenseChange[]) {
+  sync(request: SyncRequest) {
     return this.send(async () => {
-      const received = readChanges(throughJson(changesToData(changes)))
+      const received = readSyncRequest(throughJson(syncRequestToData(request)))
       const reply = await new SyncLedger(ledger, clock, hashedCopyId).execute(
         received
       )
@@ -93,6 +96,7 @@ function newPhone() {
   const server = new TestServer()
   const sync = new SyncDevice(store, server, clock)
   const changes = new ChangeExpenses(store)
+  const tags = new ManageTags(store)
   const settle = new SettleFromDevice(store, server, sync, clock)
   return {
     server,
@@ -117,6 +121,27 @@ function newPhone() {
     amounts: async () =>
       currentExpenses(await store.read()).map(({ amount }) => amount.toEuros()),
     expenses: async () => currentExpenses(await store.read()),
+    addTag: async (name: string, category: CategoryId = 'compras') =>
+      (await tags.create(category, name))!,
+    renameTag: (tag: Tag, name: string) => tags.rename(tag, name),
+    removeTag: (tag: Tag) => tags.remove(tag),
+    /** What it offers in "Compras", like "Lidl 2". */
+    offers: async () => {
+      const ledger = await store.read()
+      const known = currentTags(ledger)
+      return tagsInUse(known, 'compras', currentExpenses(ledger)).map(
+        ({ tag, uses }) => `${tag.name} ${uses}`
+      )
+    },
+    /** The name of the tag of each expense. */
+    tagged: async () => {
+      const ledger = await store.read()
+      return currentExpenses(ledger).map(
+        (expense) => tagOf(expense, currentTags(ledger))?.name
+      )
+    },
+    tagQueue: async () =>
+      (await store.read()).tagChanges.map(({ name }) => name),
     queue: async () =>
       (await store.read()).changes.map(({ conflict }) =>
         conflict ? 'conflict' : 'waiting'
@@ -134,6 +159,7 @@ const expense = (euros: number, values: Partial<Expense> = {}): Expense => ({
   amount: Money.fromCents(Math.round(euros * 100)),
   comment: null,
   isRecurring: false,
+  tagId: null,
   createdAt: new Date(++written),
   ...values,
 })
@@ -154,7 +180,7 @@ async function twoPhones() {
 beforeAll(() => migrate(db, { migrationsFolder: 'migrations' }))
 beforeEach(async () => {
   clock.today = '2026-12-27T12:00Z'
-  await client.exec('truncate expenses, monthly_accounts')
+  await client.exec('truncate expenses, monthly_accounts, tags')
 })
 
 describe('two phones', () => {
@@ -495,14 +521,184 @@ describe('joint account', () => {
   })
 })
 
+describe('tags', () => {
+  it('reach the other phone with the expenses that have them', async () => {
+    const [carlos, ines] = [newPhone(), newPhone()]
+    carlos.server.network = 'offline'
+    const lidl = await carlos.addTag('  Lidl ')
+    await carlos.save(expense(10, { tagId: lidl.id }), expense(20))
+    await carlos.sync()
+    expect(await carlos.offers()).toEqual(['Lidl 1'])
+
+    carlos.server.network = 'ok'
+    await carlos.sync()
+    await ines.sync()
+    expect(await carlos.tagQueue()).toEqual([])
+    expect(await ines.offers()).toEqual(['Lidl 1'])
+    expect(await ines.tagged()).toEqual(['Lidl', undefined])
+  })
+
+  it('are the same when both create them without connection', async () => {
+    const [carlos, ines] = [newPhone(), newPhone()]
+    const one = await carlos.addTag('Ahorramás')
+    const other = await ines.addTag('ahorramas')
+    await carlos.save(expense(10, { tagId: one.id }))
+    await ines.save(expense(20, { tagId: other.id }))
+    await carlos.sync()
+    await ines.sync()
+    await carlos.sync()
+    for (const phone of [carlos, ines]) {
+      expect(await phone.offers()).toEqual(['ahorramas 2'])
+    }
+  })
+
+  it('are different in each category', async () => {
+    const phone = newPhone()
+    await phone.addTag('Varios')
+    await phone.addTag('Varios', 'ocio')
+    expect(await phone.offers()).toEqual(['Varios 0'])
+  })
+
+  it('are offered with the most used first', async () => {
+    const phone = newPhone()
+    await phone.addTag('Lidl')
+    await phone.addTag('Frutería')
+    const tagId = (await phone.addTag('Mercadona')).id
+    await phone.save(expense(1, { tagId }), expense(2, { tagId }))
+    expect(await phone.offers()).toEqual([
+      'Mercadona 2',
+      'Frutería 0',
+      'Lidl 0',
+    ])
+  })
+
+  it('change their name in every expense', async () => {
+    const { carlos, ines, shared } = await twoPhones()
+    const lidl = await carlos.addTag('Lidl')
+    await carlos.save({ ...shared, tagId: lidl.id })
+    await carlos.sync()
+    await ines.sync()
+    expect(await ines.renameTag(lidl, 'Lidl Centro')).toBe('done')
+    await ines.sync()
+    await carlos.sync()
+    expect(await carlos.tagged()).toEqual(['Lidl Centro'])
+
+    // The first name is free again.
+    const another = await carlos.addTag('Lidl')
+    expect(another.id).not.toBe(lidl.id)
+    expect(await carlos.offers()).toEqual(['Lidl Centro 1', 'Lidl 0'])
+  })
+
+  it('stay in the expenses when deleted, and can come back', async () => {
+    const { carlos, ines, shared } = await twoPhones()
+    const lidl = await carlos.addTag('Lidl')
+    await carlos.save({ ...shared, tagId: lidl.id })
+    await carlos.removeTag(lidl)
+    await carlos.sync()
+    await ines.sync()
+    expect(await ines.offers()).toEqual([])
+    expect(await ines.tagged()).toEqual(['Lidl'])
+
+    await ines.addTag('LIDL')
+    await ines.sync()
+    await carlos.sync()
+    expect(await carlos.offers()).toEqual(['LIDL 1'])
+  })
+
+  it('never have the same name', async () => {
+    const phone = newPhone()
+    const lidl = await phone.addTag('Lidl')
+    const [used, unused] = [
+      await phone.addTag('Día'),
+      await phone.addTag('Dia %'),
+    ]
+    await phone.save(expense(1, { tagId: used.id }))
+    expect(await phone.renameTag(lidl, 'día')).toBe('taken')
+    await phone.removeTag(used)
+    await phone.removeTag(unused)
+    expect(await phone.renameTag(lidl, 'dia')).toBe('taken-by-deleted')
+    expect(await phone.renameTag(lidl, ' ')).toBe('invalid')
+    expect(await phone.renameTag(lidl, 'x'.repeat(31))).toBe('invalid')
+    expect(await phone.offers()).toEqual(['Lidl 0'])
+
+    expect(await phone.renameTag(lidl, 'LIDL')).toBe('done')
+    expect(await phone.renameTag(lidl, 'Dia %')).toBe('done')
+    expect(await phone.offers()).toEqual(['Dia % 0'])
+  })
+
+  it('keep what is changed while a request is on its way', async () => {
+    const phone = newPhone()
+    const lidl = await phone.addTag('Lidl')
+    phone.server.meanwhile = () => phone.renameTag(lidl, 'Lidl Centro')
+    await phone.sync()
+    expect(await phone.tagQueue()).toEqual(['Lidl Centro'])
+    await phone.sync()
+    expect(await phone.tagQueue()).toEqual([])
+    expect(await phone.offers()).toEqual(['Lidl Centro 0'])
+  })
+
+  it('wait when the answer is lost', async () => {
+    const phone = newPhone()
+    phone.server.network = 'loses-answers'
+    const { id } = await phone.addTag('Lidl')
+    await phone.save(expense(10, { tagId: id }))
+    await phone.sync()
+    expect(await phone.tagQueue()).toEqual(['Lidl'])
+    phone.server.network = 'ok'
+    await phone.sync()
+    expect(await phone.tagQueue()).toEqual([])
+    expect(await phone.offers()).toEqual(['Lidl 1'])
+  })
+
+  it('are in the copies of a recurring expense', async () => {
+    const phone = newPhone()
+    const { id } = await phone.addTag('Hipoteca', 'casa')
+    await phone.save(
+      expense(800, { category: 'casa', isRecurring: true, tagId: id })
+    )
+    clock.today = '2027-01-02T09:00Z'
+    await phone.sync()
+    expect(await phone.tagged()).toEqual(['Hipoteca', 'Hipoteca'])
+  })
+
+  it('survive an app that does not know them', async () => {
+    const { carlos, ines, shared } = await twoPhones()
+    const { id } = await carlos.addTag('Lidl')
+    await carlos.save({ ...shared, tagId: id })
+    await carlos.sync()
+    await ines.sync()
+
+    await ines.save({ ...worth(12, shared), tagId: undefined })
+    await ines.sync()
+    expect(await ines.amounts()).toEqual([12])
+    expect(await ines.tagged()).toEqual(['Lidl'])
+
+    // The tags of "Compras" mean nothing in "Ocio".
+    await ines.save({ ...shared, category: 'ocio', tagId: undefined })
+    await ines.sync()
+    expect(await ines.tagged()).toEqual([undefined])
+    expect(readSyncRequest({ changes: [] })).toEqual({ changes: [], tags: [] })
+  })
+})
+
 describe('data from outside', () => {
-  const [valid] = changesToData([
-    { expense: expense(1), isDeleted: false, baseRevision: 0 },
-  ]).changes
+  const tag = { id: 'compras:lidl', category: 'compras', name: 'Lidl' }
+  const [valid] = syncRequestToData({
+    changes: [{ expense: expense(1), isDeleted: false, baseRevision: 0 }],
+    tags: [],
+  }).changes
 
   it.each([
     ['nothing', null],
     ['no list', { changes: {} }],
+    ...Object.entries({
+      id: 7,
+      category: 'regalos',
+      name: ' '.repeat(3),
+    }).map(([field, value]): [string, unknown] => [
+      `a wrong ${field} of a tag`,
+      { changes: [], tags: [{ ...tag, [field]: value }] },
+    ]),
     ...Object.entries({
       id: "'; drop table expenses",
       month: '2026-13',
@@ -518,6 +714,6 @@ describe('data from outside', () => {
       },
     ]),
   ])('is rejected with %s', (_, data) => {
-    expect(() => readChanges(data)).toThrow(InvalidData)
+    expect(() => readSyncRequest(data)).toThrow(InvalidData)
   })
 })

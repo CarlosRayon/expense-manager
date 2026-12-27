@@ -20,8 +20,12 @@ export class SyncDevice {
   async execute(): Promise<SyncResult> {
     try {
       await this.store.exclusively(async () => {
-        const sent = changesToSend(await this.store.read())
-        const reply = await this.server.sync(sent)
+        const waiting = await this.store.read()
+        const sent = changesToSend(waiting)
+        const reply = await this.server.sync({
+          changes: sent,
+          tags: waiting.tagChanges,
+        })
         await this.store.update((ledger) =>
           receive(ledger, sent, reply, this.clock.now())
         )

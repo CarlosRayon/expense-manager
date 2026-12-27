@@ -1,36 +1,39 @@
 'use client'
 
-import { Download, FileSpreadsheet, ImageIcon, Share2, X } from 'lucide-react'
+import { Download, FileSpreadsheet, ImageIcon, Share2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { monthToCsv } from '@/modules/expenses/application/monthCsv'
 import type { Expense } from '@/modules/expenses/domain/Expense'
 import type { MonthlyAccount } from '@/modules/expenses/domain/MonthlyAccount'
+import type { Tag } from '@/modules/expenses/domain/Tag'
+import Dialog from '@/ui/Dialog'
 import { formatMonth } from '@/ui/format'
 import { drawMonth } from './monthImage'
 
 interface ExportDialogProps {
   account: MonthlyAccount<Expense>
+  tags: Tag[]
   onClose: () => void
 }
 
-export default function ExportDialog({ account, onClose }: ExportDialogProps) {
+export default function ExportDialog({
+  account,
+  tags,
+  onClose,
+}: ExportDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [image, setImage] = useState<File | null>(null)
   const [error, setError] = useState('')
 
   const name = `gastos-${account.month}`
-  const csv = new File([monthToCsv(account)], `${name}.csv`, {
+  const csv = new File([monthToCsv(account, tags)], `${name}.csv`, {
     type: 'text/csv',
   })
-
-  useEffect(() => {
-    dialog.current?.showModal()
-  }, [])
 
   // Ready beforehand: phones only let share right after the button is pressed.
   useEffect(() => {
     let isOutdated = false
-    drawMonth(account).then(
+    drawMonth(account, tags).then(
       (blob) => {
         if (isOutdated) return
         setImage(new File([blob], `${name}.png`, { type: 'image/png' }))
@@ -43,7 +46,7 @@ export default function ExportDialog({ account, onClose }: ExportDialogProps) {
     return () => {
       isOutdated = true
     }
-  }, [account, name])
+  }, [account, tags, name])
 
   const handleShare = async (file: File) => {
     setError('')
@@ -58,25 +61,11 @@ export default function ExportDialog({ account, onClose }: ExportDialogProps) {
   }
 
   return (
-    <dialog
+    <Dialog
       ref={dialog}
+      title={`Exportar ${formatMonth(account.month.toString())}`}
       onClose={onClose}
-      aria-labelledby="export-title"
-      className="bg-surface text-ink border-line m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border p-5 backdrop:bg-black/50 sm:p-6"
     >
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="export-title" className="text-xl font-bold">
-          Exportar {formatMonth(account.month.toString())}
-        </h2>
-        <button
-          type="button"
-          onClick={() => dialog.current?.close()}
-          aria-label="Cerrar"
-          className="text-muted hover:bg-field hover:text-ink -mr-2 grid size-11 shrink-0 place-items-center rounded-xl"
-        >
-          <X aria-hidden className="size-5" />
-        </button>
-      </div>
       <ul className="divide-line mt-2 divide-y">
         <Format
           icon={ImageIcon}
@@ -96,7 +85,7 @@ export default function ExportDialog({ account, onClose }: ExportDialogProps) {
       <p role="alert" className="text-bad text-sm empty:hidden">
         {error}
       </p>
-    </dialog>
+    </Dialog>
   )
 }
 

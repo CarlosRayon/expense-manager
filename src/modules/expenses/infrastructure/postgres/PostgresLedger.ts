@@ -5,7 +5,8 @@ import type { Ledger, LedgerRecords } from '../../domain/Ledger'
 import { Money } from '../../domain/Money'
 import { Month } from '../../domain/Month'
 import type { Payment } from '../../domain/MonthlyAccount'
-import { expenses, monthlyAccounts } from './schema'
+import type { Tag } from '../../domain/Tag'
+import { expenses, monthlyAccounts, tags } from './schema'
 
 type Database = PgDatabase<PgQueryResultHKT>
 
@@ -38,6 +39,7 @@ class PostgresLedgerRecords implements LedgerRecords {
         amount: Money.fromCents(row.amountCents),
         comment: row.comment,
         isRecurring: row.isRecurring,
+        tagId: row.tagId,
         createdAt: row.createdAt,
       },
       revision: row.revision,
@@ -59,6 +61,7 @@ class PostgresLedgerRecords implements LedgerRecords {
           amountCents: expense.amount.cents,
           comment: expense.comment,
           isRecurring: expense.isRecurring ?? false,
+          tagId: expense.tagId,
           createdAt: expense.createdAt,
           revision,
           isDeleted,
@@ -74,6 +77,7 @@ class PostgresLedgerRecords implements LedgerRecords {
           amountCents: sql`excluded.amount_cents`,
           comment: sql`excluded.comment`,
           isRecurring: sql`excluded.is_recurring`,
+          tagId: sql`excluded.tag_id`,
           revision: sql`excluded.revision`,
           isDeleted: sql`excluded.is_deleted`,
         },
@@ -106,6 +110,25 @@ class PostgresLedgerRecords implements LedgerRecords {
       .onConflictDoUpdate({
         target: monthlyAccounts.month,
         set: { ...values, updatedAt: sql`now()` },
+      })
+  }
+
+  tags(): Promise<Tag[]> {
+    return this.db.select().from(tags)
+  }
+
+  async saveTags(changed: readonly Tag[]): Promise<void> {
+    if (changed.length === 0) return
+    await this.db
+      .insert(tags)
+      .values([...changed])
+      .onConflictDoUpdate({
+        target: tags.id,
+        set: {
+          category: sql`excluded.category`,
+          name: sql`excluded.name`,
+          isDeleted: sql`excluded.is_deleted`,
+        },
       })
   }
 }

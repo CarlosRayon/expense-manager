@@ -1,12 +1,13 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import { countWaiting } from '@/modules/expenses/domain/DeviceLedger'
 import { useLedger } from './LedgerProvider'
 
 /** Problems that need the user to do something. */
 export default function LedgerNotices() {
   const { ledger, sync, isBroken } = useLedger()
-  const isSending = (ledger?.changes.length ?? 0) > 0
+  const isSending = ledger !== null && countWaiting(ledger) > 0
 
   if (isBroken) {
     return (

@@ -1,6 +1,7 @@
 import type { VersionedExpense } from './ExpenseChange'
 import type { Month } from './Month'
 import type { Payment } from './MonthlyAccount'
+import type { Tag } from './Tag'
 
 /** Port: where the server keeps the accounts of the household. */
 export interface Ledger {
@@ -15,6 +16,10 @@ export interface LedgerRecords {
   payments(): Promise<Payment[]>
   /** Null when the month has not been paid. */
   savePayment(month: Month, payment: Payment | null): Promise<void>
+  /** All of them, deleted ones included. */
+  tags(): Promise<Tag[]>
+  /** Before the expenses that use them. */
+  saveTags(tags: readonly Tag[]): Promise<void>
 }
 
 /** What every device needs to know. */
@@ -22,17 +27,28 @@ export interface LedgerSnapshot {
   /** Without the deleted ones. */
   expenses: VersionedExpense[]
   payments: Payment[]
+  /** Deleted ones included: some expenses may still have them. */
+  tags: Tag[]
 }
 
 export async function takeSnapshot(
   records: LedgerRecords
 ): Promise<LedgerSnapshot> {
-  return toSnapshot(await records.expenses(), await records.payments())
+  return toSnapshot(
+    await records.expenses(),
+    await records.payments(),
+    await records.tags()
+  )
 }
 
 export function toSnapshot(
   expenses: readonly VersionedExpense[],
-  payments: Payment[]
+  payments: Payment[],
+  tags: Tag[]
 ): LedgerSnapshot {
-  return { expenses: expenses.filter(({ isDeleted }) => !isDeleted), payments }
+  return {
+    expenses: expenses.filter(({ isDeleted }) => !isDeleted),
+    payments,
+    tags,
+  }
 }

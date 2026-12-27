@@ -3,6 +3,13 @@ import type { ExpenseChange } from './ExpenseChange'
 import type { LedgerSnapshot } from './Ledger'
 import type { Month } from './Month'
 import type { Settlement } from './MonthlyBalance'
+import type { Tag } from './Tag'
+
+export interface SyncRequest {
+  changes: ExpenseChange[]
+  /** The ones that are new or have changed. */
+  tags: Tag[]
+}
 
 export interface SettleRequest {
   month: Month
@@ -18,7 +25,7 @@ export interface SettleReply extends LedgerSnapshot {
 
 /** Port: how a device talks to the server. */
 export interface LedgerServer {
-  sync(changes: ExpenseChange[]): Promise<SyncReply>
+  sync(request: SyncRequest): Promise<SyncReply>
   settle(request: SettleRequest): Promise<SettleReply>
 }
 

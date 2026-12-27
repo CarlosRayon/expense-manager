@@ -7,5 +7,9 @@ export function databaseUrl(env: Record<string, string | undefined>): string {
     env.VERCEL_ENV === 'preview' ? 'PREVIEW_DATABASE_URL' : 'DATABASE_URL'
   const url = env[name]
   if (!url) throw new Error(`${name} is not set`)
-  return url
+  // Neon gives "require", which the next version of pg will check less.
+  return url.replace(
+    /\bsslmode=(prefer|require|verify-ca)\b/,
+    'sslmode=verify-full'
+  )
 }

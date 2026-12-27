@@ -226,15 +226,28 @@ describe('month in a csv', () => {
           comment: 'ajuste | "final"',
           isRecurring: undefined,
         },
-        { ...water, payer: 'carlos', comment: 'garrafas' },
-      ])
+        {
+          ...water,
+          payer: 'carlos',
+          comment: 'garrafas',
+          tagId: 'agua:botellas',
+        },
+      ]),
+      [
+        {
+          id: 'agua:botellas',
+          category: 'agua',
+          name: 'Botellas',
+          isDeleted: true,
+        },
+      ]
     )
     expect(csv).toBe(
       [
-        '\uFEFFMes|Día|Concepto|Pagado por|Importe|Comentario|Fijo cada mes',
-        '2026-12||Luz|Inés|-1234,50|"ajuste | ""final"""|No',
-        '2026-12|5|Agua|Carlos|40,00|garrafas|Sí',
-        '2026-12|5|Agua|Cuenta común|40,00||Sí',
+        '\uFEFFMes|Día|Concepto|Etiqueta|Pagado por|Importe|Comentario|Fijo cada mes',
+        '2026-12||Luz||Inés|-1234,50|"ajuste | ""final"""|No',
+        '2026-12|5|Agua|Botellas|Carlos|40,00|garrafas|Sí',
+        '2026-12|5|Agua||Cuenta común|40,00||Sí',
         '',
       ].join('\r\n')
     )
