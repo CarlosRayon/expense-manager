@@ -8,7 +8,7 @@ import {
   outstandingAfter,
   type Settlement,
 } from './MonthlyBalance'
-import type { PersonId } from './Person'
+import type { PayerId } from './Payer'
 
 export interface Payment extends Settlement {
   month: Month
@@ -24,12 +24,12 @@ export class MonthlyAccount<T extends ExpenseDraft = ExpenseDraft> {
   ) {}
 
   balance(): MonthlyBalance {
-    const paidBy = (person: PersonId, category: CategoryId) =>
+    const paidBy = (payer: PayerId, category: CategoryId) =>
       Money.sum(
         this.expenses
           .filter(
             (expense) =>
-              expense.person === person && expense.category === category
+              expense.payer === payer && expense.category === category
           )
           .map(({ amount }) => amount)
       )
@@ -37,7 +37,11 @@ export class MonthlyAccount<T extends ExpenseDraft = ExpenseDraft> {
     return balanceMonth(
       CATEGORIES.map(({ id }) => ({
         category: id,
-        paid: { carlos: paidBy('carlos', id), ines: paidBy('ines', id) },
+        paid: {
+          carlos: paidBy('carlos', id),
+          ines: paidBy('ines', id),
+          comun: paidBy('comun', id),
+        },
       }))
     )
   }

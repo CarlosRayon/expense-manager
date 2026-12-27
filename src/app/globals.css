@@ -26,10 +26,11 @@
   --action: light-dark(#1b211e, #edf1ee);
   --on-action: light-dark(#ffffff, #151917);
 
-  /* One color per person in the whole app. Validated for color blindness and
+  /* One color per person, and one for the joint account, in the whole app. Validated for color blindness and
      contrast on both surfaces: charts must reuse them. */
   --carlos: light-dark(#2f6bd8, #5b8def);
   --ines: light-dark(#d9622b, #d9703a);
+  --comun: light-dark(#00a085, #2bb39a);
 
   --good: light-dark(#1d7145, #6fcf97);
   --good-surface: light-dark(#e3f3e9, #1c3327);
@@ -59,6 +60,7 @@
   --color-on-action: var(--on-action);
   --color-carlos: var(--carlos);
   --color-ines: var(--ines);
+  --color-comun: var(--comun);
   --color-good: var(--good);
   --color-good-surface: var(--good-surface);
   --color-warn: var(--warn);

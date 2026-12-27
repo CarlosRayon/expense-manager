@@ -42,7 +42,7 @@ export function importKeepNote(
       )
       for (const { amount, comment } of written.amounts) {
         if (amount.cents === 0) continue
-        const draft = { person, category, amount, comment }
+        const draft = { payer: person, category, amount, comment }
         const match = unmatched.indexOf(describe(draft))
         if (match === -1) {
           added.push(draft)
@@ -57,5 +57,5 @@ export function importKeepNote(
   return { added, repeated, issues }
 }
 
-const describe = ({ person, category, amount }: ExpenseDraft) =>
-  [person, category, amount.cents].join()
+const describe = ({ payer, category, amount }: ExpenseDraft) =>
+  [payer, category, amount.cents].join()

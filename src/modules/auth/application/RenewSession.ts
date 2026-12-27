@@ -16,7 +16,7 @@ export class RenewSession {
     const current = await this.tokens.read(token)
     if (!current?.isActive(now)) return null
 
-    const session = Session.start(now)
+    const session = Session.start(current.memberId, now)
     return {
       token: await this.tokens.issue(session),
       expiresAt: session.expiresAt,

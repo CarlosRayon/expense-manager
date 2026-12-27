@@ -31,13 +31,14 @@ import { Money } from './domain/Money'
 import { Month } from './domain/Month'
 import { accountOf } from './domain/accountsByMonth'
 import { IndexedDbLedgerStore } from './infrastructure/device/IndexedDbLedgerStore'
+import { hashedCopyId } from './infrastructure/hashedCopyId'
 import { PostgresLedger } from './infrastructure/postgres/PostgresLedger'
 
 // A real Postgres in memory, with the same migrations as production.
 const client = new PGlite()
 const db = drizzle(client)
 const ledger = new PostgresLedger(db)
-const clock = { now: () => new Date(0) }
+const clock = { today: '', now: () => new Date(clock.today) }
 const december = Month.parse('2026-12')!
 
 // Node has no locks yet. Here each phone does one thing at a time.
@@ -58,7 +59,9 @@ class TestServer implements LedgerServer {
   sync(changes: ExpenseChange[]) {
     return this.send(async () => {
       const received = readChanges(throughJson(changesToData(changes)))
-      const reply = await new SyncLedger(ledger).execute(received)
+      const reply = await new SyncLedger(ledger, clock, hashedCopyId).execute(
+        received
+      )
       return readSyncReply(throughJson(syncReplyToData(reply)))
     })
   }
@@ -126,10 +129,11 @@ const expense = (euros: number, values: Partial<Expense> = {}): Expense => ({
   id: crypto.randomUUID(),
   month: december,
   day: 26,
-  person: 'carlos',
+  payer: 'carlos',
   category: 'compras',
   amount: Money.fromCents(Math.round(euros * 100)),
   comment: null,
+  isRecurring: false,
   createdAt: new Date(++written),
   ...values,
 })
@@ -148,7 +152,10 @@ async function twoPhones() {
 }
 
 beforeAll(() => migrate(db, { migrationsFolder: 'migrations' }))
-beforeEach(() => client.exec('truncate expenses, monthly_accounts'))
+beforeEach(async () => {
+  clock.today = '2026-12-27T12:00Z'
+  await client.exec('truncate expenses, monthly_accounts')
+})
 
 describe('two phones', () => {
   it('keep what both wrote without connection', async () => {
@@ -174,7 +181,7 @@ describe('two phones', () => {
     const [carlos, ines] = [newPhone(), newPhone()]
     const refund = expense(-3.21, {
       day: null,
-      person: 'ines',
+      payer: 'ines',
       category: 'santillan',
       comment: 'cena con Ana',
     })
@@ -343,6 +350,148 @@ describe('payments', () => {
     ines.server.network = 'offline'
     expect(await ines.settle()).toBe('offline')
     expect(await ines.outstanding()).toBe(500)
+  })
+})
+
+describe('recurring expenses', () => {
+  const mortgage = (values: Partial<Expense> = {}) =>
+    expense(800, { category: 'casa', isRecurring: true, day: 5, ...values })
+  /** Like "2027-01-05 800 €", in the order of the calendar. */
+  const list = async (phone: ReturnType<typeof newPhone>) =>
+    (await phone.expenses())
+      .map(({ month, day, amount }) => `${month}-${day} ${amount.toEuros()}`)
+      .sort()
+  const inMonth = async (phone: ReturnType<typeof newPhone>, month: string) =>
+    (await phone.expenses()).find((item) => item.month.toString() === month)!
+
+  it('are written once in every month that starts, for both', async () => {
+    const [carlos, ines] = [newPhone(), newPhone()]
+    await carlos.save(mortgage({ comment: 'hipoteca' }), expense(3))
+    await carlos.sync()
+    expect(await list(carlos)).toEqual(['2026-12-26 3', '2026-12-5 800'])
+
+    clock.today = '2027-02-01T09:00Z'
+    await Promise.all([carlos.sync(), ines.sync()])
+    await carlos.sync()
+    for (const phone of [carlos, ines]) {
+      expect(await list(phone)).toEqual([
+        '2026-12-26 3',
+        '2026-12-5 800',
+        '2027-01-5 800',
+        '2027-02-5 800',
+      ])
+    }
+    expect((await inMonth(ines, '2027-02')).comment).toBe('hipoteca')
+  })
+
+  it('start with the month of the household, not of the server', async () => {
+    const phone = newPhone()
+    await phone.save(mortgage())
+    clock.today = '2026-12-31T22:59Z'
+    await phone.sync()
+    expect(await list(phone)).toHaveLength(1)
+    clock.today = '2026-12-31T23:00Z'
+    await phone.sync()
+    expect(await list(phone)).toHaveLength(2)
+  })
+
+  it('also appear when they are sent weeks later', async () => {
+    const phone = newPhone()
+    await phone.save(mortgage())
+    clock.today = '2027-01-20T09:00Z'
+    await phone.sync()
+    expect(await list(phone)).toEqual(['2026-12-5 800', '2027-01-5 800'])
+  })
+
+  it('change from one month on and never in the past', async () => {
+    const phone = newPhone()
+    await phone.save(mortgage())
+    clock.today = '2027-01-02T09:00Z'
+    await phone.sync()
+    await phone.save(worth(850, await inMonth(phone, '2027-01')))
+    clock.today = '2027-02-02T09:00Z'
+    await phone.sync()
+    expect(await list(phone)).toEqual([
+      '2026-12-5 800',
+      '2027-01-5 850',
+      '2027-02-5 850',
+    ])
+  })
+
+  it('stop when they are no longer recurring, also if deleted later', async () => {
+    const phone = newPhone()
+    await phone.save(mortgage())
+    clock.today = '2027-01-02T09:00Z'
+    await phone.sync()
+    const last = { ...(await inMonth(phone, '2027-01')), isRecurring: false }
+    await phone.save(last)
+    clock.today = '2027-02-02T09:00Z'
+    await phone.sync()
+    expect(await list(phone)).toEqual(['2026-12-5 800', '2027-01-5 800'])
+
+    await phone.remove(last)
+    await phone.sync()
+    expect(await list(phone)).toEqual(['2026-12-5 800'])
+  })
+
+  it.each([
+    ['only one month', true, ['2026-12-5 800', '2027-02-5 800']],
+    ['that month and the next ones', false, ['2026-12-5 800']],
+  ])('can be deleted in %s', async (_, isRecurring, expected) => {
+    const phone = newPhone()
+    await phone.save(mortgage())
+    clock.today = '2027-01-02T09:00Z'
+    await phone.sync()
+    await phone.remove({ ...(await inMonth(phone, '2027-01')), isRecurring })
+    await phone.sync()
+    expect(await list(phone)).toEqual(['2026-12-5 800'])
+    clock.today = '2027-02-02T09:00Z'
+    await phone.sync()
+    expect(await list(phone)).toEqual(expected)
+  })
+
+  it.each([
+    [31, [31, 28, 31, 30]],
+    [30, [30, 28, 31, 30]],
+    [15, [15, 15, 15, 15]],
+    [null, [null, null, null, null]],
+  ])('fit day %s in shorter months', async (day, expected) => {
+    const phone = newPhone()
+    await phone.save(mortgage({ month: Month.parse('2027-01')!, day }))
+    clock.today = '2027-04-02T09:00Z'
+    await phone.sync()
+    const days = (await phone.expenses())
+      .sort((one, other) => (one.month.isBefore(other.month) ? -1 : 1))
+      .map((item) => item.day)
+    expect(days).toEqual(expected)
+  })
+
+  it('keep repeating when an app that does not know them corrects one', async () => {
+    const phone = newPhone()
+    const original = mortgage()
+    await phone.save(original)
+    await phone.sync()
+    await phone.save({ ...worth(810, original), isRecurring: undefined })
+    clock.today = '2027-01-02T09:00Z'
+    await phone.sync()
+    expect(await list(phone)).toEqual(['2026-12-5 810', '2027-01-5 810'])
+  })
+})
+
+describe('joint account', () => {
+  it('is in the month but nobody owes it', async () => {
+    const { carlos, ines } = await twoPhones()
+    const water = expense(40, { payer: 'comun', category: 'agua' })
+    await carlos.save(water)
+    await carlos.sync()
+    await ines.sync()
+    expect(await ines.expenses()).toContainEqual(water)
+    expect(await ines.outstanding()).toBe(500)
+
+    expect(await ines.settle()).toBe('done')
+    await ines.save(worth(60, water))
+    await ines.sync()
+    expect(await ines.outstanding()).toBeUndefined()
   })
 })
 

@@ -16,11 +16,18 @@ src/app, src/ui, src/proxy.ts          entrega (Next.js y React)
 ```
 
 - Las dependencias apuntan hacia dentro; ESLint lo comprueba.
+- Un gasto lo paga una persona o la cuenta común (`PayerId`). Lo de la cuenta común
+  suma en el mes, pero no se reparte ni genera deuda.
 - El dinero se maneja con `Money` (céntimos enteros), nunca con decimales.
 - Al leer una nota nada se descarta en silencio: lo dudoso se avisa (`issues`).
 - Todas las rutas son privadas por defecto (`src/proxy.ts`). Además, cada página y
   server action privada llama a `requireSession()`, y cada route handler se
   envuelve con `privateRoute()`.
+- Solo entran dos personas (`MemberId`), cada una con su email y contraseña en
+  variables de entorno. Nunca van en el código: el repositorio es público. Cada una
+  tiene su clave de firma, así que cambiar una cuenta cierra solo sus sesiones.
+- Entrar tiene un límite de intentos (`LogInAttempts`). Comprobar una sesión no usa
+  la base de datos, para que `proxy.ts` siga siendo ligero.
 
 ## Sincronización
 
@@ -33,6 +40,9 @@ envía la cola y recibe la foto completa del servidor.
 - `applyChange` decide en el servidor: un cambio sobre una revisión que el
   dispositivo no había visto es un conflicto y lo resuelve el usuario.
 - Los borrados se marcan (`is_deleted`), no se eliminan.
+- Los gastos fijos (`isRecurring`) los copia al mes nuevo solo el servidor, al
+  sincronizar (`missingCopies`). El `id` de la copia sale del gasto del mes
+  anterior, así que nunca se repite. Los meses pasados no cambian.
 - Pagar un mes exige conexión y que la deuda sea la que se ve en pantalla.
 - Una app instalada puede ir varias versiones por detrás: `/api/*` y
   `ledgerData.ts` deben seguir entendiendo lo que enviaban las anteriores. Desde
@@ -44,8 +54,8 @@ envía la cola y recibe la foto completa del servidor.
 
 - Colores solo mediante los tokens de `src/app/globals.css`, que ya resuelven
   claro y oscuro. Nada de `bg-white` o `text-gray-600`.
-- Cada persona tiene su color (`carlos`, `ines`) en toda la app, gráficos
-  incluidos. El color nunca va solo: siempre con nombre e importe escritos.
+- Cada persona y la cuenta común tienen su color (`carlos`, `ines`, `comun`) en
+  toda la app, gráficos incluidos. El color nunca va solo: siempre con nombre e importe escritos.
 - Una carpeta por sección en `src/ui/<sección>`; `AppHeader` es común.
 
 ## Datos
@@ -62,6 +72,10 @@ envía la cola y recibe la foto completa del servidor.
 | -------------------- | ---------- | --------------------- |
 | `main`               | Production | `main` (datos reales) |
 | `develop` y el resto | Preview    | `develop` (pruebas)   |
+
+En Vercel solo son públicas `carlines2024.vercel.app` y la dirección de `develop`
+(una excepción de Deployment Protection), las dos tras el acceso de la app. El
+resto pide además cuenta de Vercel.
 
 Los cambios van por pull request a `develop`, se prueban ahí y pasan a `main`.
 

@@ -11,6 +11,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 import type { CategoryId } from '../../domain/Category'
+import type { PayerId } from '../../domain/Payer'
 import type { PersonId } from '../../domain/Person'
 
 export const monthlyAccounts = pgTable(
@@ -49,10 +50,12 @@ export const expenses = pgTable(
     month: date().notNull(),
     /** Day of the month. Null when it comes from a note. */
     day: integer(),
-    person: text().$type<PersonId>().notNull(),
+    payer: text('person').$type<PayerId>().notNull(),
     category: text().$type<CategoryId>().notNull(),
     amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
     comment: text(),
+    /** Every new month gets a copy of the one of the month before. */
+    isRecurring: boolean('is_recurring').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -67,7 +70,7 @@ export const expenses = pgTable(
       'expense_first_day_of_month',
       sql`extract(day from ${table.month}) = 1`
     ),
-    check('person_is_known', sql`${table.person} in ('carlos', 'ines')`),
+    check('payer_is_valid', sql`${table.payer} in ('carlos', 'ines', 'comun')`),
     check('day_is_valid', sql`${table.day} between 1 and 31`),
     check('amount_is_not_zero', sql`${table.amountCents} <> 0`),
   ]

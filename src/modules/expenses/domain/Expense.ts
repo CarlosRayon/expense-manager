@@ -1,10 +1,10 @@
 import type { CategoryId } from './Category'
 import type { Money } from './Money'
 import type { Month } from './Month'
-import type { PersonId } from './Person'
+import type { PayerId } from './Payer'
 
 export interface ExpenseDraft {
-  person: PersonId
+  payer: PayerId
   category: CategoryId
   /** Negative for refunds, never zero. */
   amount: Money
@@ -17,7 +17,12 @@ export interface Expense extends ExpenseDraft {
   month: Month
   /** Day of the month. Null when it comes from a note, which has no days. */
   day: number | null
-  /** When it was written down. */
+  /**
+   * It repeats every month until someone stops it. Missing when it comes from
+   * an installed app too old to know about it.
+   */
+  isRecurring?: boolean
+  /** When it was written down. The copies of a recurring expense keep it. */
   createdAt: Date
 }
 
@@ -26,9 +31,10 @@ export function isSameExpense(one: Expense, other: Expense): boolean {
     one.id === other.id &&
     one.month.toString() === other.month.toString() &&
     one.day === other.day &&
-    one.person === other.person &&
+    one.payer === other.payer &&
     one.category === other.category &&
     one.amount.cents === other.amount.cents &&
-    one.comment === other.comment
+    one.comment === other.comment &&
+    Boolean(one.isRecurring) === Boolean(other.isRecurring)
   )
 }

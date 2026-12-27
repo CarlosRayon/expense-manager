@@ -15,6 +15,20 @@
       "when": 1798326464987,
       "tag": "0001_individual_expenses",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798360850517,
+      "tag": "0002_recurring_expenses_and_log_in_attempts",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798362332901,
+      "tag": "0003_joint_account",
+      "breakpoints": true
     }
   ]
 }

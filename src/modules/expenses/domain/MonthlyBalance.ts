@@ -1,8 +1,9 @@
 import type { CategoryId } from './Category'
 import { Money } from './Money'
+import type { PayerId } from './Payer'
 import type { PersonId } from './Person'
 
-export type Paid = Record<PersonId, Money>
+export type Paid = Record<PayerId, Money>
 
 export interface CategoryBalance {
   category: CategoryId
@@ -17,24 +18,32 @@ export interface Settlement {
 
 export interface MonthlyBalance {
   paid: Paid
+  /** Everything that was spent, also by the joint account. */
   total: Money
+  /** The part that is split between both. */
+  shared: Money
   categories: CategoryBalance[]
   /** Null when nobody owes anything. */
   settlement: Settlement | null
 }
 
-/** Expenses are shared equally, whoever paid them. */
+/** What each person pays is split equally. The joint account owes nothing. */
 export function balanceMonth(
   expenses: { category: CategoryId; paid: Paid }[]
 ): MonthlyBalance {
+  const paidBy = (payer: PayerId) =>
+    Money.sum(expenses.map(({ paid }) => paid[payer]))
   const paid: Paid = {
-    carlos: Money.sum(expenses.map((expense) => expense.paid.carlos)),
-    ines: Money.sum(expenses.map((expense) => expense.paid.ines)),
+    carlos: paidBy('carlos'),
+    ines: paidBy('ines'),
+    comun: paidBy('comun'),
   }
+  const shared = paid.carlos.add(paid.ines)
 
   return {
     paid,
-    total: paid.carlos.add(paid.ines),
+    total: shared.add(paid.comun),
+    shared,
     categories: expenses,
     settlement: settle(paid),
   }

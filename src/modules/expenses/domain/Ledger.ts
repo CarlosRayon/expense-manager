@@ -27,9 +27,12 @@ export interface LedgerSnapshot {
 export async function takeSnapshot(
   records: LedgerRecords
 ): Promise<LedgerSnapshot> {
-  const expenses = await records.expenses()
-  return {
-    expenses: expenses.filter(({ isDeleted }) => !isDeleted),
-    payments: await records.payments(),
-  }
+  return toSnapshot(await records.expenses(), await records.payments())
+}
+
+export function toSnapshot(
+  expenses: readonly VersionedExpense[],
+  payments: Payment[]
+): LedgerSnapshot {
+  return { expenses: expenses.filter(({ isDeleted }) => !isDeleted), payments }
 }

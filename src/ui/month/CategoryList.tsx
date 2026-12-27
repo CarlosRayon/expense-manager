@@ -1,11 +1,16 @@
-import { Clock, Plus } from 'lucide-react'
+import { Clock, Plus, Repeat } from 'lucide-react'
 import { CATEGORIES, type CategoryId } from '@/modules/expenses/domain/Category'
 import type { Expense } from '@/modules/expenses/domain/Expense'
 import type { MonthlyAccount } from '@/modules/expenses/domain/MonthlyAccount'
-import { PEOPLE, type Person } from '@/modules/expenses/domain/Person'
+import {
+  JOINT_ACCOUNT,
+  type Payer,
+  type PayerId,
+} from '@/modules/expenses/domain/Payer'
+import { PEOPLE } from '@/modules/expenses/domain/Person'
 import { describeExpense, formatCents } from '@/ui/format'
 import { CATEGORY_ICONS } from './categoryIcons'
-import SplitBar, { PERSON_FILL } from './SplitBar'
+import SplitBar, { PAYER_FILL } from './SplitBar'
 
 interface CategoryListProps {
   account: MonthlyAccount<Expense>
@@ -24,7 +29,7 @@ export default function CategoryList({
   const totals = account.balance().categories.map(({ category, paid }) => ({
     category,
     paid,
-    cents: paid.carlos.cents + paid.ines.cents,
+    cents: paid.carlos.cents + paid.ines.cents + paid.comun.cents,
   }))
   const largest = Math.max(...totals.map(({ cents }) => cents), 1)
 
@@ -43,6 +48,9 @@ export default function CategoryList({
           const expenses = account.expenses.filter(
             (expense) => expense.category === id
           )
+          const paidBy = (payer: PayerId) =>
+            expenses.filter((expense) => expense.payer === payer)
+          const hasShared = expenses.some(({ payer }) => payer !== 'comun')
           return (
             <li
               key={id}
@@ -80,19 +88,28 @@ export default function CategoryList({
                   />
                 )}
               </div>
-              {expenses.length > 0 &&
+              {hasShared &&
                 PEOPLE.map((person) => (
-                  <PersonExpenses
+                  <PayerExpenses
                     key={person.id}
-                    person={person}
+                    payer={person}
                     totalCents={paid[person.id].cents}
-                    expenses={expenses.filter(
-                      (expense) => expense.person === person.id
-                    )}
+                    expenses={paidBy(person.id)}
                     unsent={unsent}
                     onEdit={onEdit}
+                    className="md:col-span-1"
                   />
                 ))}
+              {paidBy('comun').length > 0 && (
+                <PayerExpenses
+                  payer={JOINT_ACCOUNT}
+                  totalCents={paid.comun.cents}
+                  expenses={paidBy('comun')}
+                  unsent={unsent}
+                  onEdit={onEdit}
+                  className="lg:col-start-2"
+                />
+              )}
             </li>
           )
         })}
@@ -101,30 +118,32 @@ export default function CategoryList({
   )
 }
 
-function PersonExpenses({
-  person,
+function PayerExpenses({
+  payer,
   totalCents,
   expenses,
   unsent,
   onEdit,
+  className,
 }: {
-  person: Person
+  payer: Payer
   totalCents: number
   expenses: Expense[]
   unsent: Set<string>
   onEdit: (expense: Expense) => void
+  className: string
 }) {
   // An empty cell keeps each person always on the same side.
   if (expenses.length === 0) return <div className="hidden md:block" />
 
   return (
-    <div className="col-span-2 min-w-0 md:col-span-1">
+    <div className={`col-span-2 min-w-0 ${className}`}>
       <p className="mb-2 flex flex-wrap items-center gap-x-2 text-sm">
         <span
           aria-hidden
-          className={`size-2.5 rounded-full ${PERSON_FILL[person.id]}`}
+          className={`size-2.5 rounded-full ${PAYER_FILL[payer.id]}`}
         />
-        {person.name}
+        {payer.name}
         <span className="font-medium tabular-nums">
           {formatCents(totalCents)}
         </span>
@@ -141,6 +160,12 @@ function PersonExpenses({
               >
                 {isUnsent && (
                   <Clock aria-hidden className="text-muted size-3.5 shrink-0" />
+                )}
+                {expense.isRecurring && (
+                  <Repeat
+                    aria-hidden
+                    className="text-muted size-3.5 shrink-0"
+                  />
                 )}
                 <span className="shrink-0">
                   {formatCents(expense.amount.cents)}

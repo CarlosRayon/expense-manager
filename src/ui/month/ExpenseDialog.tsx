@@ -1,15 +1,16 @@
 'use client'
 
-import { X } from 'lucide-react'
+import { Repeat, X } from 'lucide-react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { parseAmount } from '@/modules/expenses/domain/AmountExpression'
 import { CATEGORIES, type CategoryId } from '@/modules/expenses/domain/Category'
 import type { Expense } from '@/modules/expenses/domain/Expense'
 import { Month } from '@/modules/expenses/domain/Month'
-import { PEOPLE, type PersonId } from '@/modules/expenses/domain/Person'
+import { PAYERS, type PayerId } from '@/modules/expenses/domain/Payer'
+import { formatMonthName } from '@/ui/format'
 import { useLedger } from '@/ui/ledger/LedgerProvider'
 import { CATEGORY_ICONS } from './categoryIcons'
-import { PERSON_FILL } from './SplitBar'
+import { PAYER_FILL } from './SplitBar'
 
 interface ExpenseDialogProps {
   /** Null to add a new one. */
@@ -37,8 +38,14 @@ export default function ExpenseDialog({
   const dialog = useRef<HTMLDialogElement>(null)
   const amountInput = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
+  const [isChoosingRemoval, setIsChoosingRemoval] = useState(false)
   // Fixed, so that pressing the button twice does not add it twice.
   const [id] = useState(() => expense?.id ?? crypto.randomUUID())
+
+  const currentMonth = Month.of(today)
+  // The months after it already have their own copy, with their own switch.
+  const isOldCopy =
+    expense?.isRecurring === true && expense.month.isBefore(currentMonth)
 
   useEffect(() => {
     dialog.current?.showModal()
@@ -60,7 +67,7 @@ export default function ExpenseDialog({
     }
     const isRefund = form.has('refund') || amount.cents < 0
     const isNegative = amount.cents < 0
-    const person = text('person') as PersonId
+    const payer = text('payer') as PayerId
     const [, monthText, dayText] = text('date').match(/^(.{7})-(.{2})$/) ?? []
     const chosenMonth = Month.parse(monthText ?? '') ?? expense?.month ?? month
 
@@ -70,10 +77,11 @@ export default function ExpenseDialog({
           id,
           month: chosenMonth,
           day: dayText ? Number(dayText) : null,
-          person,
+          payer,
           category: text('category') as CategoryId,
           amount: isRefund !== isNegative ? amount.negate() : amount,
           comment: text('comment').trim() || null,
+          isRecurring: isOldCopy || form.has('recurring'),
           createdAt: expense?.createdAt ?? new Date(),
         },
       ])
@@ -82,13 +90,17 @@ export default function ExpenseDialog({
       setError('No se ha podido guardar en este dispositivo.')
       return
     }
-    localStorage.setItem(LAST_PERSON_KEY, person)
+    if (payer !== 'comun') localStorage.setItem(LAST_PERSON_KEY, payer)
     onSaved(chosenMonth)
     close()
   }
 
-  const handleRemove = async () => {
-    if (!expense || !confirm('¿Borrar este gasto?')) return
+  const handleRemove = (expense: Expense) => {
+    if (expense.isRecurring && !isOldCopy) setIsChoosingRemoval(true)
+    else if (confirm('¿Borrar este gasto?')) void removeNow(expense)
+  }
+
+  const removeNow = async (expense: Expense) => {
     try {
       await remove([expense])
       close()
@@ -178,21 +190,25 @@ export default function ExpenseDialog({
         <fieldset>
           <legend className="mb-1.5 font-medium">¿Quién ha pagado?</legend>
           <div className="grid grid-cols-2 gap-2">
-            {PEOPLE.map(({ id, name }) => (
+            {PAYERS.map(({ id, name }) => (
               <Option
                 key={id}
-                name="person"
+                name="payer"
                 value={id}
                 isDefault={
                   id ===
-                  (expense?.person ?? localStorage.getItem(LAST_PERSON_KEY))
+                  (expense?.payer ?? localStorage.getItem(LAST_PERSON_KEY))
                 }
+                className={id === 'comun' ? 'col-span-2' : ''}
               >
                 <span
                   aria-hidden
-                  className={`size-3 rounded-full ${PERSON_FILL[id]}`}
+                  className={`size-3 rounded-full ${PAYER_FILL[id]}`}
                 />
                 {name}
+                {id === 'comun' && (
+                  <span className="text-sm font-normal">(no se reparte)</span>
+                )}
               </Option>
             ))}
           </div>
@@ -210,7 +226,7 @@ export default function ExpenseDialog({
               // Expenses that come from a note have no day.
               required={!expense || expense.day !== null}
               min="2000-01-01"
-              max={writeDate(Month.of(today), today.getDate())}
+              max={writeDate(currentMonth, currentMonth.lastDay)}
               defaultValue={defaultDate(expense, month, today)}
               className="border-line bg-field h-12 w-full min-w-0 appearance-none rounded-xl border px-3 text-base"
             />
@@ -241,20 +257,77 @@ export default function ExpenseDialog({
           Es una devolución (resta)
         </label>
 
-        <div className="flex gap-3">
-          {expense && (
+        {isOldCopy ? (
+          <p className="bg-field flex gap-3 rounded-xl p-3 text-sm">
+            <Repeat aria-hidden className="mt-0.5 size-4 shrink-0" />
+            Es un gasto fijo. Lo que cambies aquí solo afecta a{' '}
+            {nameMonth(expense.month)}. Para los meses siguientes, cambia el de{' '}
+            {nameMonth(currentMonth)}.
+          </p>
+        ) : (
+          <label className="flex min-h-11 items-start gap-3">
+            <input
+              type="checkbox"
+              name="recurring"
+              defaultChecked={expense?.isRecurring}
+              aria-describedby="recurring-help"
+              className="accent-action mt-0.5 size-5 shrink-0"
+            />
+            <span>
+              Fijo cada mes
+              <span id="recurring-help" className="text-muted block text-sm">
+                {(expense?.month ?? month).isBefore(currentMonth)
+                  ? 'Se apuntará solo en todos los meses siguientes, también en los que ya han empezado.'
+                  : 'Se apuntará solo en los meses siguientes, con el importe que tenga aquí, hasta que lo quites.'}
+              </span>
+            </span>
+          </label>
+        )}
+
+        {expense && isChoosingRemoval ? (
+          <fieldset className="border-line space-y-2 rounded-xl border p-4">
+            <legend className="px-1 font-medium">
+              Es un gasto fijo. ¿Qué quieres borrar?
+            </legend>
             <button
               type="button"
-              onClick={handleRemove}
-              className="button-secondary text-bad"
+              onClick={() => removeNow(expense)}
+              className="button-secondary text-bad w-full"
             >
-              Borrar
+              Solo el de {nameMonth(expense.month)}
             </button>
-          )}
-          <button className="button-primary min-h-12 flex-1">
-            Guardar gasto
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => removeNow({ ...expense, isRecurring: false })}
+              className="button-secondary text-bad w-full"
+            >
+              Este y los de los meses siguientes
+            </button>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setIsChoosingRemoval(false)}
+              className="button-secondary w-full"
+            >
+              No borrar
+            </button>
+          </fieldset>
+        ) : (
+          <div className="flex gap-3">
+            {expense && (
+              <button
+                type="button"
+                onClick={() => handleRemove(expense)}
+                className="button-secondary text-bad"
+              >
+                Borrar
+              </button>
+            )}
+            <button className="button-primary min-h-12 flex-1">
+              Guardar gasto
+            </button>
+          </div>
+        )}
       </form>
     </dialog>
   )
@@ -294,6 +367,9 @@ function Option({
 const writeAmount = ({ amount }: Expense) =>
   Math.abs(amount.toEuros()).toFixed(2).replace('.', ',')
 
+const nameMonth = (month: Month) =>
+  formatMonthName(month.toString()).toLowerCase()
+
 const writeDate = (month: Month, day: number) =>
   `${month}-${String(day).padStart(2, '0')}`
 
@@ -302,6 +378,5 @@ function defaultDate(expense: Expense | null, month: Month, today: Date) {
   if (month.toString() === Month.of(today).toString()) {
     return writeDate(month, today.getDate())
   }
-  const lastDay = new Date(month.year, month.number, 0).getDate()
-  return writeDate(month, lastDay)
+  return writeDate(month, month.lastDay)
 }
