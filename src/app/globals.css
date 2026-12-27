@@ -1,6 +1,96 @@
 @import 'tailwindcss';
 
-/* Tipografía Inter de Tailwind */
-body {
-  font-family: 'Inter', sans-serif;
+/* The theme follows the system unless data-theme says otherwise. */
+@custom-variant dark {
+  &:where([data-theme='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme='light']) *) {
+      @slot;
+    }
+  }
+}
+
+:root {
+  color-scheme: light dark;
+
+  --canvas: light-dark(#f3f5f2, #111412);
+  --surface: light-dark(#ffffff, #1a1e1c);
+  --field: light-dark(#f7f8f6, #222725);
+  --line: light-dark(#dfe3dd, #323935);
+  --ink: light-dark(#1b211e, #edf1ee);
+  --muted: light-dark(#5b655f, #a3ada7);
+
+  /* Actions use ink, so that color always means a person or a state. */
+  --action: light-dark(#1b211e, #edf1ee);
+  --on-action: light-dark(#ffffff, #151917);
+
+  /* One color per person in the whole app. Validated for color blindness and
+     contrast on both surfaces: charts must reuse them. */
+  --carlos: light-dark(#2f6bd8, #5b8def);
+  --ines: light-dark(#d9622b, #d9703a);
+
+  --good: light-dark(#1d7145, #6fcf97);
+  --good-surface: light-dark(#e3f3e9, #1c3327);
+  --warn: light-dark(#805300, #f0c268);
+  --warn-surface: light-dark(#fdf1d3, #362c14);
+  --bad: light-dark(#b3261e, #ff9b91);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-field: var(--field);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-action: var(--action);
+  --color-on-action: var(--on-action);
+  --color-carlos: var(--carlos);
+  --color-ines: var(--ines);
+  --color-good: var(--good);
+  --color-good-surface: var(--good-surface);
+  --color-warn: var(--warn);
+  --color-warn-surface: var(--warn-surface);
+  --color-bad: var(--bad);
+}
+
+@layer base {
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+  }
+
+  button:not(:disabled),
+  select,
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+}
+
+@utility card {
+  @apply bg-surface border-line rounded-2xl border;
+}
+
+@utility button-primary {
+  @apply bg-action text-on-action inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 font-semibold transition-opacity hover:opacity-85 disabled:opacity-50;
+}
+
+@utility button-secondary {
+  @apply border-line bg-surface text-ink hover:bg-field inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 font-medium transition-colors disabled:opacity-50;
 }

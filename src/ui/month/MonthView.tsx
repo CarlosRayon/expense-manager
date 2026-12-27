@@ -1,0 +1,90 @@
+'use client'
+
+import { Plus } from 'lucide-react'
+import { useState } from 'react'
+import type { CategoryId } from '@/modules/expenses/domain/Category'
+import type { Expense } from '@/modules/expenses/domain/Expense'
+import { Month } from '@/modules/expenses/domain/Month'
+import {
+  accountOf,
+  accountsByMonth,
+} from '@/modules/expenses/domain/accountsByMonth'
+import { useLedger } from '@/ui/ledger/LedgerProvider'
+import CategoryList from './CategoryList'
+import ExpenseDialog from './ExpenseDialog'
+import KeepImporter from './KeepImporter'
+import MonthPicker from './MonthPicker'
+import MonthSummary from './MonthSummary'
+import PendingMonths from './PendingMonths'
+
+type Editing = { expense: Expense } | { category: CategoryId | null }
+
+export default function MonthView() {
+  const { ledger, expenses, sync } = useLedger()
+  // Null follows the calendar, also when the app stays open for days.
+  const [selected, setSelected] = useState<Month | null>(null)
+  const [editing, setEditing] = useState<Editing | null>(null)
+
+  const isFirstDownload = sync === 'syncing' && !ledger?.syncedAt
+  if (!ledger || isFirstDownload) {
+    return (
+      <p role="status" className="text-muted py-24 text-center">
+        Cargando gastos…
+      </p>
+    )
+  }
+
+  const today = new Date()
+  const currentMonth = Month.of(today)
+  const month = selected ?? currentMonth
+  const select = (month: Month) =>
+    setSelected(month.toString() === currentMonth.toString() ? null : month)
+
+  const account = accountOf(month, expenses, ledger.payments)
+  const accounts = accountsByMonth(expenses, ledger.payments)
+
+  return (
+    <>
+      <MonthPicker
+        month={month.toString()}
+        currentMonth={currentMonth.toString()}
+        accounts={accounts}
+        onSelect={select}
+      />
+      <div className="space-y-6">
+        {!selected && (
+          <PendingMonths
+            accounts={accounts}
+            before={currentMonth}
+            onSelect={select}
+          />
+        )}
+        <MonthSummary key={month.toString()} account={account} />
+        <CategoryList
+          account={account}
+          unsent={new Set(ledger.changes.map(({ expense }) => expense.id))}
+          onAdd={(category) => setEditing({ category })}
+          onEdit={(expense) => setEditing({ expense })}
+        />
+        <KeepImporter key={`note-${month}`} account={account} />
+      </div>
+      <button
+        onClick={() => setEditing({ category: null })}
+        className="button-primary fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 min-h-14 rounded-2xl shadow-lg md:right-8"
+      >
+        <Plus aria-hidden className="size-5" />
+        Añadir gasto
+      </button>
+      {editing && (
+        <ExpenseDialog
+          expense={'expense' in editing ? editing.expense : null}
+          category={'category' in editing ? editing.category : null}
+          month={month}
+          today={today}
+          onSaved={select}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </>
+  )
+}

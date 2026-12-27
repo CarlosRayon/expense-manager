@@ -1,0 +1,254 @@
+import { CATEGORIES } from '../domain/Category'
+import type { DeviceLedger, SyncReply } from '../domain/DeviceLedger'
+import type { Expense } from '../domain/Expense'
+import type {
+  ChangeResult,
+  ExpenseChange,
+  VersionedExpense,
+} from '../domain/ExpenseChange'
+import type { LedgerSnapshot } from '../domain/Ledger'
+import type { SettleReply, SettleRequest } from '../domain/LedgerServer'
+import { Money } from '../domain/Money'
+import { Month } from '../domain/Month'
+import type { Payment } from '../domain/MonthlyAccount'
+import type { Settlement } from '../domain/MonthlyBalance'
+import { PEOPLE } from '../domain/Person'
+
+/**
+ * The accounts as plain JSON, to send them and to keep them on the device.
+ * Installed apps can be some versions behind the server: add fields as
+ * optional and never change the meaning of the existing ones.
+ */
+export class InvalidData extends Error {}
+
+export function changesToData(changes: readonly ExpenseChange[]) {
+  return { changes: changes.map(changeToData) }
+}
+
+export function readChanges(data: unknown): ExpenseChange[] {
+  return readList(readObject(data).changes, readChange)
+}
+
+export function syncReplyToData(reply: SyncReply) {
+  return { ...snapshotToData(reply), results: reply.results.map(resultToData) }
+}
+
+export function readSyncReply(data: unknown): SyncReply {
+  return {
+    ...readSnapshot(data),
+    results: readList(readObject(data).results, readResult),
+  }
+}
+
+export function settleRequestToData(request: SettleRequest) {
+  const { month, isPaid, expected } = request
+  return {
+    month: month.toString(),
+    isPaid,
+    expected: expected && settlementToData(expected),
+  }
+}
+
+export function readSettleRequest(data: unknown): SettleRequest {
+  const { month, isPaid, expected } = readObject(data)
+  return {
+    month: readMonth(month),
+    isPaid: isPaid === true,
+    expected: expected ? readSettlement(expected) : null,
+  }
+}
+
+export function settleReplyToData(reply: SettleReply) {
+  return { ...snapshotToData(reply), isDone: reply.isDone }
+}
+
+export function readSettleReply(data: unknown): SettleReply {
+  return { ...readSnapshot(data), isDone: readObject(data).isDone === true }
+}
+
+export function deviceLedgerToData(ledger: DeviceLedger) {
+  return {
+    ...snapshotToData(ledger),
+    changes: ledger.changes.map((change) => ({
+      ...changeToData(change),
+      conflict: change.conflict && versionedToData(change.conflict),
+    })),
+    syncedAt: ledger.syncedAt?.toISOString() ?? null,
+  }
+}
+
+export function readDeviceLedger(data: unknown): DeviceLedger {
+  const { changes, syncedAt } = readObject(data)
+  return {
+    ...readSnapshot(data),
+    changes: readList(changes, (item) => {
+      const { conflict } = readObject(item)
+      return {
+        ...readChange(item),
+        conflict: conflict ? readVersioned(conflict) : null,
+      }
+    }),
+    syncedAt: syncedAt ? readDate(syncedAt) : null,
+  }
+}
+
+function snapshotToData({ expenses, payments }: LedgerSnapshot) {
+  return {
+    expenses: expenses.map(versionedToData),
+    payments: payments.map((payment) => ({
+      ...settlementToData(payment),
+      month: payment.month.toString(),
+      paidAt: payment.paidAt.toISOString(),
+    })),
+  }
+}
+
+function readSnapshot(data: unknown): LedgerSnapshot {
+  const { expenses, payments } = readObject(data)
+  return {
+    expenses: readList(expenses, readVersioned),
+    payments: readList(payments, (item): Payment => {
+      const { month, paidAt } = readObject(item)
+      return {
+        ...readSettlement(item),
+        month: readMonth(month),
+        paidAt: readDate(paidAt),
+      }
+    }),
+  }
+}
+
+function versionedToData(versioned: VersionedExpense) {
+  const { expense, revision, isDeleted } = versioned
+  return { expense: expenseToData(expense), revision, isDeleted }
+}
+
+function readVersioned(data: unknown): VersionedExpense {
+  const { expense, revision, isDeleted } = readObject(data)
+  return {
+    expense: readExpense(expense),
+    revision: readInteger(revision),
+    isDeleted: isDeleted === true,
+  }
+}
+
+function changeToData({ expense, isDeleted, baseRevision }: ExpenseChange) {
+  return { expense: expenseToData(expense), isDeleted, baseRevision }
+}
+
+function readChange(data: unknown): ExpenseChange {
+  const { expense, isDeleted, baseRevision } = readObject(data)
+  return {
+    expense: readExpense(expense),
+    isDeleted: isDeleted === true,
+    baseRevision: readInteger(baseRevision),
+  }
+}
+
+function resultToData({ status, current }: ChangeResult) {
+  return { status, current: versionedToData(current) }
+}
+
+function readResult(data: unknown): ChangeResult {
+  const { status, current } = readObject(data)
+  return {
+    status: readOneOf(status, ['applied', 'conflict']),
+    current: readVersioned(current),
+  }
+}
+
+function expenseToData(expense: Expense) {
+  const { id, month, day, person, category, amount } = expense
+  return {
+    id,
+    month: month.toString(),
+    day,
+    person,
+    category,
+    cents: amount.cents,
+    comment: expense.comment,
+    createdAt: expense.createdAt.toISOString(),
+  }
+}
+
+function readExpense(data: unknown): Expense {
+  const { id, month, day, person, category, cents, comment, createdAt } =
+    readObject(data)
+  const amount = Money.fromCents(readInteger(cents))
+  if (amount.cents === 0) throw new InvalidData('The amount is zero')
+  if (typeof id !== 'string' || !UUID.test(id)) {
+    throw new InvalidData('The expense has no valid id')
+  }
+  return {
+    id,
+    month: readMonth(month),
+    day: day === null ? null : readDay(day),
+    person: readOneOf(person, ids(PEOPLE)),
+    category: readOneOf(category, ids(CATEGORIES)),
+    amount,
+    comment: typeof comment === 'string' && comment ? comment : null,
+    createdAt: readDate(createdAt),
+  }
+}
+
+function settlementToData({ from, to, amount }: Settlement) {
+  return { from, to, cents: amount.cents }
+}
+
+function readSettlement(data: unknown): Settlement {
+  const { from, to, cents } = readObject(data)
+  return {
+    from: readOneOf(from, ids(PEOPLE)),
+    to: readOneOf(to, ids(PEOPLE)),
+    amount: Money.fromCents(readInteger(cents)),
+  }
+}
+
+const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/
+
+const ids = <T>(items: readonly { id: T }[]) => items.map(({ id }) => id)
+
+function readObject(data: unknown): Record<string, unknown> {
+  if (typeof data !== 'object' || data === null) {
+    throw new InvalidData('An object was expected')
+  }
+  return data as Record<string, unknown>
+}
+
+function readList<T>(data: unknown, readItem: (item: unknown) => T): T[] {
+  if (!Array.isArray(data)) throw new InvalidData('A list was expected')
+  return data.map(readItem)
+}
+
+function readOneOf<T>(data: unknown, options: readonly T[]): T {
+  const option = options.find((option) => option === data)
+  if (option === undefined) throw new InvalidData(`Unexpected value: ${data}`)
+  return option
+}
+
+function readInteger(data: unknown): number {
+  if (!Number.isSafeInteger(data)) {
+    throw new InvalidData(`An integer was expected: ${data}`)
+  }
+  return data as number
+}
+
+function readDay(data: unknown): number {
+  const day = readInteger(data)
+  if (day < 1 || day > 31) throw new InvalidData(`Unexpected day: ${day}`)
+  return day
+}
+
+function readMonth(data: unknown): Month {
+  const month = Month.parse(String(data))
+  if (!month) throw new InvalidData(`A month was expected: ${data}`)
+  return month
+}
+
+function readDate(data: unknown): Date {
+  const date = new Date(String(data))
+  if (Number.isNaN(date.getTime())) {
+    throw new InvalidData(`A date was expected: ${data}`)
+  }
+  return date
+}

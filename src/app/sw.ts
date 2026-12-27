@@ -1,0 +1,50 @@
+/// <reference lib="esnext" />
+/// <reference lib="webworker" />
+import { type PrecacheEntry, Serwist } from 'serwist'
+import { SYNC_TAG } from '@/modules/expenses/infrastructure/device/backgroundSync'
+import { deviceUseCases } from '@/modules/expenses/infrastructure/device/container'
+
+declare const self: ServiceWorkerGlobalScope & {
+  __SW_MANIFEST: (PrecacheEntry | string)[] | undefined
+}
+
+/** Not in the TypeScript library yet. */
+interface SyncEvent extends ExtendableEvent {
+  tag: string
+}
+
+const serwist = new Serwist({
+  // The page and all its files, so that it opens at once and offline. A new
+  // version replaces them all together, only when it is completely downloaded.
+  precacheEntries: self.__SW_MANIFEST,
+  precacheOptions: {
+    cleanupOutdatedCaches: true,
+    navigateFallback: '/',
+    navigateFallbackAllowlist: [/^\/(\?.*)?$/],
+    plugins: [
+      {
+        // With the session expired "/" leads to the login page. Keep the
+        // version already installed instead of saving that.
+        cacheWillUpdate: async ({ response }) =>
+          response.ok && !response.redirected ? response : null,
+      },
+    ],
+  },
+  skipWaiting: true,
+  clientsClaim: true,
+})
+
+// Android sends what is waiting as soon as there is connection, even with the
+// app closed. On iPhone it is sent the next time the app is open.
+self.addEventListener('sync', (event) => {
+  const { tag } = event as SyncEvent
+  if (tag === SYNC_TAG) (event as SyncEvent).waitUntil(sendWaiting())
+})
+
+async function sendWaiting() {
+  const result = await deviceUseCases().syncDevice.execute()
+  // The browser tries again later when this fails.
+  if (result === 'offline') throw new Error('Still offline')
+}
+
+serwist.addEventListeners()

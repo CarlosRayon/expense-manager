@@ -1,0 +1,30 @@
+import { SystemClock } from '@/modules/shared/infrastructure/SystemClock'
+import { ChangeExpenses } from '../../application/ChangeExpenses'
+import { SettleFromDevice } from '../../application/SettleFromDevice'
+import { SyncDevice } from '../../application/SyncDevice'
+import { HttpLedgerServer } from './HttpLedgerServer'
+import { IndexedDbLedgerStore } from './IndexedDbLedgerStore'
+
+let useCases: ReturnType<typeof compose> | undefined
+
+/**
+ * Composition root of what runs on the device, shared by the page and the
+ * service worker. Never call it while rendering on the server.
+ */
+export function deviceUseCases() {
+  return (useCases ??= compose())
+}
+
+function compose() {
+  const store = new IndexedDbLedgerStore('expense-manager')
+  const server = new HttpLedgerServer()
+  const clock = new SystemClock()
+  const syncDevice = new SyncDevice(store, server, clock)
+
+  return {
+    ledger: store,
+    changeExpenses: new ChangeExpenses(store),
+    syncDevice,
+    settleMonth: new SettleFromDevice(store, server, syncDevice, clock),
+  }
+}

@@ -8,6 +8,13 @@
       "when": 1798319422180,
       "tag": "0000_monthly_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798326464987,
+      "tag": "0001_individual_expenses",
+      "breakpoints": true
     }
   ]
 }

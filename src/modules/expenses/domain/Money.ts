@@ -20,6 +20,10 @@ export class Money {
     return new Money(this.cents - other.cents)
   }
 
+  negate(): Money {
+    return new Money(-this.cents)
+  }
+
   toEuros(): number {
     return this.cents / 100
   }

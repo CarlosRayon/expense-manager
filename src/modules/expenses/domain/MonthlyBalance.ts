@@ -7,8 +7,6 @@ export type Paid = Record<PersonId, Money>
 export interface CategoryBalance {
   category: CategoryId
   paid: Paid
-  /** Positive when Carlos paid more than Inés. */
-  difference: Money
 }
 
 export interface Settlement {
@@ -37,10 +35,7 @@ export function balanceMonth(
   return {
     paid,
     total: paid.carlos.add(paid.ines),
-    categories: expenses.map((expense) => ({
-      ...expense,
-      difference: expense.paid.carlos.subtract(expense.paid.ines),
-    })),
+    categories: expenses,
     settlement: settle(paid),
   }
 }
@@ -55,4 +50,32 @@ function settle(paid: Paid): Settlement | null {
   return difference > 0
     ? { from: 'ines', to: 'carlos', amount }
     : { from: 'carlos', to: 'ines', amount }
+}
+
+/** What is still owed once a payment already made is taken into account. */
+export function outstandingAfter(
+  settlement: Settlement | null,
+  payment: Settlement | null
+): Settlement | null {
+  const owedByCarlos = signed(settlement) - signed(payment)
+  if (owedByCarlos === 0) return null
+
+  const amount = Money.fromCents(Math.abs(owedByCarlos))
+  return owedByCarlos > 0
+    ? { from: 'carlos', to: 'ines', amount }
+    : { from: 'ines', to: 'carlos', amount }
+}
+
+export function isSameSettlement(
+  one: Settlement | null,
+  other: Settlement | null
+): boolean {
+  return signed(one) === signed(other)
+}
+
+/** Cents from Carlos to Inés. Negative the other way round. */
+function signed(settlement: Settlement | null): number {
+  if (!settlement) return 0
+  const { from, amount } = settlement
+  return from === 'carlos' ? amount.cents : -amount.cents
 }

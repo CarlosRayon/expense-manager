@@ -1,6 +1,8 @@
 import { type CategoryId, findCategory } from './Category'
-import { emptySheet, type ExpenseSheet } from './ExpenseSheet'
-import { findPerson } from './Person'
+import { findPerson, type PersonId } from './Person'
+
+/** The text written by each person in each category. */
+export type ExpenseSheet = Record<PersonId, Partial<Record<CategoryId, string>>>
 
 export interface NoteIssue {
   /** Neither kind is included in the sheet. */
@@ -22,7 +24,7 @@ const BULLET = /^(?:[-–—*•☐☑✓]|\[[ x]?\])\s*/iu
  * person. Lines with amounts that cannot be placed are reported as issues.
  */
 export function parseKeepNote(text: string): KeepNote {
-  const sheet = emptySheet()
+  const sheet: ExpenseSheet = { carlos: {}, ines: {} }
   const issues: NoteIssue[] = []
   let section: Section | null = null
 

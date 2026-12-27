@@ -2,6 +2,7 @@ import 'server-only'
 
 import { SystemClock } from '@/modules/shared/infrastructure/SystemClock'
 import { LogIn } from '../application/LogIn'
+import { RenewSession } from '../application/RenewSession'
 import { VerifySession } from '../application/VerifySession'
 import { readAuthConfig } from './authConfig'
 import { JwtSessionTokens } from './JwtSessionTokens'
@@ -15,6 +16,7 @@ export function authUseCases() {
 
   return {
     logIn: new LogIn(new SharedPasswordVerifier(sharedPassword), tokens, clock),
+    renewSession: new RenewSession(tokens, clock),
     verifySession: new VerifySession(tokens, clock),
   }
 }
