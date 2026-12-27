@@ -11,6 +11,10 @@ export class Month {
     return year ? new Month(Number(year), Number(number)) : null
   }
 
+  static january(year: number): Month {
+    return new Month(year, 1)
+  }
+
   /** The month in the calendar of the device, not in UTC. */
   static of(date: Date): Month {
     return new Month(date.getFullYear(), date.getMonth() + 1)
@@ -31,9 +35,13 @@ export class Month {
   }
 
   next(): Month {
-    return this.number === 12
-      ? new Month(this.year + 1, 1)
-      : new Month(this.year, this.number + 1)
+    return this.plus(1)
+  }
+
+  /** So many months later, or before when it is negative. */
+  plus(months: number): Month {
+    const index = this.year * 12 + this.number - 1 + months
+    return new Month(Math.floor(index / 12), (index % 12) + 1)
   }
 
   isBefore(other: Month): boolean {

@@ -55,6 +55,8 @@ envía la cola y recibe la foto completa del servidor.
 - Las páginas de `src/app/(private)` se guardan en el dispositivo (`src/app/sw.ts`):
   nunca deben llevar datos dentro. Lo que dependa de la fecha o del dispositivo se
   calcula en él. Una página nueva se añade también a `PAGES`, en `src/app/serwist`.
+- Lo que se está viendo (mes, periodo, concepto) va en la dirección. Un parámetro
+  nuevo se añade también a `src/app/sw.ts`, o no se abrirá sin conexión.
 
 ## Diseño
 
@@ -62,6 +64,8 @@ envía la cola y recibe la foto completa del servidor.
   claro y oscuro. Nada de `bg-white` o `text-gray-600`.
 - Cada persona y la cuenta común tienen su color (`carlos`, `ines`, `comun`) en
   toda la app, gráficos incluidos. El color nunca va solo: siempre con nombre e importe escritos.
+- En los gráficos (`src/ui/charts`) lo que no es de nadie va en gris (`bar`) y cada
+  uno se puede ver también como tabla.
 - Exportar un mes (`monthCsv.ts`, `monthImage.ts`) se hace en el dispositivo, para
   que funcione sin conexión.
 - Una carpeta por sección en `src/ui/<sección>`. El menú sale de `SECTIONS`
@@ -70,6 +74,8 @@ envía la cola y recibe la foto completa del servidor.
 ## Datos
 
 - Solo se guardan hechos (gastos y pagos). Totales, medias y deudas se calculan.
+- Una media solo cuenta los meses terminados y con gastos (`SpendingHistory`). Un
+  concepto no se compara con un periodo en el que casi no se apuntaba.
 - Esquema en `infrastructure/postgres/schema.ts`. Tras cambiarlo:
   `npm run db:generate -- --name <cambio>` y sube también `migrations/`.
 - Vercel aplica las migraciones antes de cada build (`vercel-build`), así que
