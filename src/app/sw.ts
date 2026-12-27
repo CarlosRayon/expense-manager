@@ -19,6 +19,8 @@ const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   precacheOptions: {
     cleanupOutdatedCaches: true,
+    // What is being looked at. The page is the same, and it reads it by itself.
+    ignoreURLParametersMatching: [/^(mes|periodo|concepto)$/],
     navigateFallback: '/',
     navigateFallbackAllowlist: [/^\/(\?.*)?$/],
     plugins: [

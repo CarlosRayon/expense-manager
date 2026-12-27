@@ -20,6 +20,11 @@ export class Money {
     return new Money(this.cents - other.cents)
   }
 
+  /** Rounded to the nearest cent. */
+  dividedBy(parts: number): Money {
+    return new Money(Math.round(this.cents / parts))
+  }
+
   negate(): Money {
     return new Money(-this.cents)
   }

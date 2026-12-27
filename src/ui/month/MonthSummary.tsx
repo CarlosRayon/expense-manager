@@ -8,7 +8,7 @@ import { JOINT_ACCOUNT, PAYERS } from '@/modules/expenses/domain/Payer'
 import { PEOPLE } from '@/modules/expenses/domain/Person'
 import { describeDebt, formatCents } from '@/ui/format'
 import { useLedger } from '@/ui/ledger/LedgerProvider'
-import SplitBar, { PAYER_FILL } from './SplitBar'
+import SplitBar, { PAYER_FILL } from '@/ui/SplitBar'
 
 const PROBLEMS: Record<Exclude<SettleResult, 'done'>, string> = {
   changed:

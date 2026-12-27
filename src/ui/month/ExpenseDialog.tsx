@@ -12,7 +12,7 @@ import Option from '@/ui/Option'
 import { CATEGORY_ICONS } from '@/ui/categoryIcons'
 import { formatMonthName } from '@/ui/format'
 import { useLedger } from '@/ui/ledger/LedgerProvider'
-import { PAYER_FILL } from './SplitBar'
+import { PAYER_FILL } from '@/ui/SplitBar'
 import TagField, { type TagChoice } from './TagField'
 
 interface ExpenseDialogProps {
