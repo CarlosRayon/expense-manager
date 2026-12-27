@@ -1,4 +1,4 @@
-import { Clock, Download, Plus, Repeat } from 'lucide-react'
+import { Clock, Download, Plus, Repeat, Tag as TagIcon } from 'lucide-react'
 import { CATEGORIES, type CategoryId } from '@/modules/expenses/domain/Category'
 import type { Expense } from '@/modules/expenses/domain/Expense'
 import type { MonthlyAccount } from '@/modules/expenses/domain/MonthlyAccount'
@@ -8,12 +8,14 @@ import {
   type PayerId,
 } from '@/modules/expenses/domain/Payer'
 import { PEOPLE } from '@/modules/expenses/domain/Person'
+import { type Tag, tagOf } from '@/modules/expenses/domain/Tag'
+import { CATEGORY_ICONS } from '@/ui/categoryIcons'
 import { describeExpense, formatCents } from '@/ui/format'
-import { CATEGORY_ICONS } from './categoryIcons'
 import SplitBar, { PAYER_FILL } from './SplitBar'
 
 interface CategoryListProps {
   account: MonthlyAccount<Expense>
+  tags: Tag[]
   /** Expenses that are only on this device yet. */
   unsent: Set<string>
   onAdd: (category: CategoryId) => void
@@ -23,6 +25,7 @@ interface CategoryListProps {
 
 export default function CategoryList({
   account,
+  tags,
   unsent,
   onAdd,
   onEdit,
@@ -104,6 +107,7 @@ export default function CategoryList({
                     payer={person}
                     totalCents={paid[person.id].cents}
                     expenses={paidBy(person.id)}
+                    tags={tags}
                     unsent={unsent}
                     onEdit={onEdit}
                     className="md:col-span-1"
@@ -114,6 +118,7 @@ export default function CategoryList({
                   payer={JOINT_ACCOUNT}
                   totalCents={paid.comun.cents}
                   expenses={paidBy('comun')}
+                  tags={tags}
                   unsent={unsent}
                   onEdit={onEdit}
                   className="lg:col-start-2"
@@ -131,6 +136,7 @@ function PayerExpenses({
   payer,
   totalCents,
   expenses,
+  tags,
   unsent,
   onEdit,
   className,
@@ -138,6 +144,7 @@ function PayerExpenses({
   payer: Payer
   totalCents: number
   expenses: Expense[]
+  tags: Tag[]
   unsent: Set<string>
   onEdit: (expense: Expense) => void
   className: string
@@ -160,11 +167,12 @@ function PayerExpenses({
       <ul className="flex flex-wrap gap-2">
         {expenses.map((expense) => {
           const isUnsent = unsent.has(expense.id)
+          const tag = tagOf(expense, tags)
           return (
             <li key={expense.id} className="max-w-full">
               <button
                 onClick={() => onEdit(expense)}
-                aria-label={`${describeExpense(expense)}${isUnsent ? ', sin enviar' : ''}. Cambiar`}
+                aria-label={`${describeExpense(expense, tags)}${isUnsent ? ', sin enviar' : ''}. Cambiar`}
                 className="bg-field border-line hover:border-muted flex min-h-10 max-w-full items-center gap-1.5 rounded-xl border px-3"
               >
                 {isUnsent && (
@@ -179,6 +187,15 @@ function PayerExpenses({
                 <span className="shrink-0">
                   {formatCents(expense.amount.cents)}
                 </span>
+                {tag && (
+                  <span className="flex min-w-0 items-center gap-1 text-sm font-medium">
+                    <TagIcon
+                      aria-hidden
+                      className="text-muted size-3.5 shrink-0"
+                    />
+                    <span className="truncate">{tag.name}</span>
+                  </span>
+                )}
                 {expense.comment && (
                   <span className="text-muted truncate text-sm">
                     {expense.comment}

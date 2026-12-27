@@ -7,10 +7,13 @@ import { CATEGORIES, type CategoryId } from '@/modules/expenses/domain/Category'
 import type { Expense } from '@/modules/expenses/domain/Expense'
 import { Month } from '@/modules/expenses/domain/Month'
 import { PAYERS, type PayerId } from '@/modules/expenses/domain/Payer'
+import { tagOf } from '@/modules/expenses/domain/Tag'
+import Option from '@/ui/Option'
+import { CATEGORY_ICONS } from '@/ui/categoryIcons'
 import { formatMonthName } from '@/ui/format'
 import { useLedger } from '@/ui/ledger/LedgerProvider'
-import { CATEGORY_ICONS } from './categoryIcons'
 import { PAYER_FILL } from './SplitBar'
+import TagField, { type TagChoice } from './TagField'
 
 interface ExpenseDialogProps {
   /** Null to add a new one. */
@@ -28,17 +31,21 @@ const LAST_PERSON_KEY = 'last-person'
 
 export default function ExpenseDialog({
   expense,
-  category,
+  category: startCategory,
   month,
   today,
   onSaved,
   onClose,
 }: ExpenseDialogProps) {
-  const { save, remove } = useLedger()
+  const { tags, save, remove, createTag } = useLedger()
   const dialog = useRef<HTMLDialogElement>(null)
   const amountInput = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
   const [isChoosingRemoval, setIsChoosingRemoval] = useState(false)
+  const [category, setCategory] = useState(expense?.category ?? startCategory)
+  const [tag, setTag] = useState<TagChoice>(
+    expense?.tagId ? { id: expense.tagId } : null
+  )
   // Fixed, so that pressing the button twice does not add it twice.
   const [id] = useState(() => expense?.id ?? crypto.randomUUID())
 
@@ -56,6 +63,7 @@ export default function ExpenseDialog({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (!category) return
     const form = new FormData(event.currentTarget)
     const text = (name: string) => String(form.get(name) ?? '')
 
@@ -72,16 +80,22 @@ export default function ExpenseDialog({
     const chosenMonth = Month.parse(monthText ?? '') ?? expense?.month ?? month
 
     try {
+      const newTag =
+        tag && 'newName' in tag && (await createTag(category, tag.newName))
+      const tagId = tag && 'id' in tag ? tag.id : newTag ? newTag.id : null
+      // Kept by a version without tags: the server knows if it had one.
+      const isUnknown = expense !== null && expense.tagId === undefined
       await save([
         {
           id,
           month: chosenMonth,
           day: dayText ? Number(dayText) : null,
           payer,
-          category: text('category') as CategoryId,
+          category,
           amount: isRefund !== isNegative ? amount.negate() : amount,
           comment: text('comment').trim() || null,
           isRecurring: isOldCopy || form.has('recurring'),
+          tagId: tagId ?? (isUnknown ? undefined : null),
           createdAt: expense?.createdAt ?? new Date(),
         },
       ])
@@ -176,8 +190,14 @@ export default function ExpenseDialog({
                   key={id}
                   name="category"
                   value={id}
-                  isDefault={id === (expense?.category ?? category)}
-                  className="flex-col py-2 text-sm"
+                  required
+                  checked={id === category}
+                  onChange={() => {
+                    setCategory(id)
+                    // Each category has its own.
+                    setTag(null)
+                  }}
+                  className="min-h-12 flex-col py-2 text-sm"
                 >
                   <Icon aria-hidden className="size-5" />
                   {label}
@@ -195,11 +215,12 @@ export default function ExpenseDialog({
                 key={id}
                 name="payer"
                 value={id}
-                isDefault={
+                required
+                defaultChecked={
                   id ===
                   (expense?.payer ?? localStorage.getItem(LAST_PERSON_KEY))
                 }
-                className={id === 'comun' ? 'col-span-2' : ''}
+                className={`min-h-12 ${id === 'comun' ? 'col-span-2' : ''}`}
               >
                 <span
                   aria-hidden
@@ -246,6 +267,15 @@ export default function ExpenseDialog({
             />
           </div>
         </div>
+
+        {category && (
+          <TagField
+            category={category}
+            current={expense ? tagOf(expense, tags) : undefined}
+            choice={tag}
+            onChange={setTag}
+          />
+        )}
 
         <label className="flex min-h-11 items-center gap-3">
           <input
@@ -330,36 +360,6 @@ export default function ExpenseDialog({
         )}
       </form>
     </dialog>
-  )
-}
-
-function Option({
-  name,
-  value,
-  isDefault,
-  className = '',
-  children,
-}: {
-  name: string
-  value: string
-  isDefault: boolean
-  className?: string
-  children: React.ReactNode
-}) {
-  return (
-    <label
-      className={`border-line bg-field hover:border-muted has-checked:border-action has-checked:bg-action has-checked:text-on-action has-focus-visible:outline-ink relative flex min-h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 text-center font-medium has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${className}`}
-    >
-      <input
-        type="radio"
-        name={name}
-        value={value}
-        required
-        defaultChecked={isDefault}
-        className="absolute inset-0 cursor-pointer opacity-0"
-      />
-      {children}
-    </label>
   )
 }
 

@@ -8,7 +8,7 @@ import {
 } from '@/modules/expenses/application/importKeepNote'
 import type { Expense } from '@/modules/expenses/domain/Expense'
 import type { MonthlyAccount } from '@/modules/expenses/domain/MonthlyAccount'
-import { formatMonth } from '@/ui/format'
+import { countExpenses, formatMonth } from '@/ui/format'
 import { useLedger } from '@/ui/ledger/LedgerProvider'
 import IssueList from './IssueList'
 
@@ -122,9 +122,9 @@ export default function KeepImporter({ account }: { account: MonthlyAccount }) {
 }
 
 function summarize({ added, repeated }: Result): string {
-  const count = (expenses: unknown[]) =>
-    expenses.length === 1 ? '1 gasto' : `${expenses.length} gastos`
   const already =
-    repeated.length > 0 ? ` ${count(repeated)} ya estaban en el mes.` : ''
-  return `Añadidos ${count(added)}.${already}`
+    repeated.length > 0
+      ? ` ${countExpenses(repeated.length)} ya estaban en el mes.`
+      : ''
+  return `Añadidos ${countExpenses(added.length)}.${already}`
 }

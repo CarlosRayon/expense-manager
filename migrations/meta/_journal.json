@@ -29,6 +29,13 @@
       "when": 1798362332901,
       "tag": "0003_joint_account",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798369485270,
+      "tag": "0004_tags",
+      "breakpoints": true
     }
   ]
 }

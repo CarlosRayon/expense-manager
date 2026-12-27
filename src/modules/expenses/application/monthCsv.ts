@@ -2,6 +2,7 @@ import { CATEGORIES } from '../domain/Category'
 import type { Expense } from '../domain/Expense'
 import type { MonthlyAccount } from '../domain/MonthlyAccount'
 import { PAYERS } from '../domain/Payer'
+import { type Tag, tagOf } from '../domain/Tag'
 
 const SEPARATOR = '|'
 const LINE_END = '\r\n'
@@ -12,6 +13,7 @@ const HEADERS = [
   'Mes',
   'Día',
   'Concepto',
+  'Etiqueta',
   'Pagado por',
   'Importe',
   'Comentario',
@@ -19,16 +21,20 @@ const HEADERS = [
 ]
 
 /** One line per expense, in the same order as on screen. */
-export function monthToCsv(account: MonthlyAccount<Expense>): string {
+export function monthToCsv(
+  account: MonthlyAccount<Expense>,
+  tags: readonly Tag[]
+): string {
   const rows = CATEGORIES.flatMap((category) =>
     PAYERS.flatMap((payer) =>
       account
         .expensesOf(payer.id, category.id)
-        .map(({ month, day, amount, comment, isRecurring }) => [
+        .map(({ month, day, amount, comment, isRecurring, tagId }) => [
           month.toString(),
           // Those that come from a note have none.
           day?.toString() ?? '',
           category.label,
+          tagOf({ tagId }, tags)?.name ?? '',
           payer.name,
           amount.toEuros().toFixed(2).replace('.', ','),
           comment ?? '',
