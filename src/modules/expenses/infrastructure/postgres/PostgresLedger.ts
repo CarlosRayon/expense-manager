@@ -161,6 +161,7 @@ class PostgresLedgerRecords implements LedgerRecords {
           comment: sql`excluded.comment`,
           startsOn: sql`excluded.starts_on`,
           endsOn: sql`excluded.ends_on`,
+          isYearly: sql`excluded.is_yearly`,
           isDeleted: sql`excluded.is_deleted`,
         },
       })

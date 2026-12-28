@@ -243,13 +243,14 @@ function readTag(data: unknown): Tag {
 }
 
 function reminderToData(reminder: Reminder) {
-  const { id, category, comment, from, until, isDeleted } = reminder
+  const { id, category, comment, from, until, isYearly, isDeleted } = reminder
   return {
     id,
     category,
     comment,
     from: from.toString(),
     until: until?.toString() ?? null,
+    isYearly,
     isDeleted,
   }
 }
@@ -259,14 +260,15 @@ const readReminders = (data: unknown): Reminder[] =>
   readList(data ?? [], readReminder)
 
 function readReminder(data: unknown): Reminder {
-  const { id, category, comment, from, until, isDeleted } = readObject(data)
+  const { id, category, comment, from, until, ...rest } = readObject(data)
   const reminder = cleanReminder({
     id: readUuid(id),
     category: readOneOf(category, ids(CATEGORIES)),
     comment: typeof comment === 'string' ? comment : '',
     from: readCalendarDate(from),
     until: until === null ? null : readCalendarDate(until),
-    isDeleted: isDeleted === true,
+    isYearly: rest.isYearly === true,
+    isDeleted: rest.isDeleted === true,
   })
   if (typeof reminder === 'string') {
     throw new InvalidData(`Unexpected reminder: ${reminder}`)

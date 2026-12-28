@@ -22,6 +22,8 @@ src/app, src/ui, src/proxy.ts          entrega (Next.js y React)
   las de un concepto suman su total. El gasto guarda su `id`, no el nombre.
 - Un recordatorio (`Reminder`) es un día o un periodo en el que toca pagar algo. No es
   un gasto: no suma en ningún sitio. Un día sin hora es un `CalendarDate`, no un `Date`.
+  Los de cada año (`isYearly`) se guardan una sola vez y no se copian: las fechas que
+  tocan se calculan (`currentOccurrence`).
 - El dinero se maneja con `Money` (céntimos enteros), nunca con decimales.
 - Al leer una nota nada se descarta en silencio: lo dudoso se avisa (`issues`).
 - Todas las rutas son privadas por defecto (`src/proxy.ts`). Además, cada página y

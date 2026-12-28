@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { CalendarDate } from './domain/CalendarDate'
-import { cleanReminder, groupByStatus, type Reminder } from './domain/Reminder'
+import {
+  cleanReminder,
+  currentOccurrence,
+  groupByStatus,
+  type Reminder,
+} from './domain/Reminder'
 
 const day = (text: string) => CalendarDate.parse(text)!
 
@@ -14,6 +19,7 @@ const reminder = (
   comment,
   from: day(from),
   until: until ? day(until) : null,
+  isYearly: false,
   isDeleted: false,
 })
 
@@ -88,6 +94,45 @@ describe('reminders', () => {
       upcoming: ['a in may', 'b in may', 'in june'],
       past: ['last month', 'last year'],
     })
+  })
+
+  it.each([
+    // Not over yet, so nothing moves, however far it is.
+    ['2027-09-01', '2027-11-05', '2026-12-28', '2027-09-01', '2027-11-05'],
+    ['2026-12-28', null, '2026-12-28', '2026-12-28', null],
+    ['2026-09-01', '2026-11-05', '2026-11-05', '2026-09-01', '2026-11-05'],
+    // The next one, from the day after.
+    ['2026-09-01', '2026-11-05', '2026-11-06', '2027-09-01', '2027-11-05'],
+    ['2026-12-28', null, '2026-12-29', '2027-12-28', null],
+    ['2020-05-01', null, '2026-04-30', '2026-05-01', null],
+    ['2020-05-01', null, '2026-05-01', '2026-05-01', null],
+    ['2020-05-01', null, '2026-05-02', '2027-05-01', null],
+    // Over New Year's Eve.
+    ['2025-12-15', '2026-01-15', '2026-12-28', '2026-12-15', '2027-01-15'],
+    ['2025-12-15', '2026-01-15', '2027-01-10', '2026-12-15', '2027-01-15'],
+    ['2025-12-15', '2026-01-15', '2027-01-16', '2027-12-15', '2028-01-15'],
+    // Leap years.
+    ['2024-02-29', null, '2026-12-28', '2027-02-28', null],
+    ['2024-02-29', null, '2027-03-01', '2028-02-29', null],
+    ['2024-02-28', '2024-02-29', '2026-12-28', '2027-02-28', null],
+  ])(
+    'every year from %s to %s are, on %s, from %s to %s',
+    (from, until, today, nextFrom, nextUntil) => {
+      const yearly = { ...reminder('IBI', from, until), isYearly: true }
+      const occurrence = currentOccurrence(yearly, day(today))
+      expect(String(occurrence.from)).toBe(nextFrom)
+      expect(occurrence.until?.toString() ?? null).toBe(nextUntil)
+    }
+  )
+
+  it('of every year are never past', () => {
+    const old = reminder('IBI', '2025-09-01', '2025-11-05')
+    expect(grouped({ ...old, isYearly: true })).toEqual({
+      open: [],
+      upcoming: ['IBI'],
+      past: [],
+    })
+    expect(grouped(old).past).toEqual(['IBI'])
   })
 
   it('that start and end the same day are of a single day', () => {

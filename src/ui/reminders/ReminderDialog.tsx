@@ -18,7 +18,7 @@ import { useLedger } from '@/ui/ledger/LedgerProvider'
 import Option from '@/ui/Option'
 
 interface ReminderDialogProps {
-  /** Null to add a new one. */
+  /** With the dates on screen. Null to add a new one. */
   current: Reminder | null
   onClose: () => void
 }
@@ -77,6 +77,7 @@ export default function ReminderDialog({
         comment: text('comment'),
         from: firstDay,
         until: lastDay,
+        isYearly: form.has('yearly'),
         isDeleted: false,
       })
       return result === 'done' ? null : result
@@ -84,7 +85,9 @@ export default function ReminderDialog({
   }
 
   const handleRemove = (reminder: Reminder) => {
-    if (!confirm(`¿Borrar «${reminder.comment}»?`)) return
+    const { comment, isYearly } = reminder
+    const forever = isYearly ? ' No volverá a salir ningún año.' : ''
+    if (!confirm(`¿Borrar «${comment}»?${forever}`)) return
     void run(async () => {
       await removeReminder(reminder)
       return null
@@ -158,6 +161,23 @@ export default function ReminderDialog({
           </div>
         </fieldset>
 
+        <label className="flex min-h-11 items-start gap-3">
+          <input
+            type="checkbox"
+            name="yearly"
+            defaultChecked={current?.isYearly}
+            aria-describedby="yearly-help"
+            className="accent-action mt-0.5 size-5 shrink-0"
+          />
+          <span>
+            Se repite cada año
+            <span id="yearly-help" className="text-muted block text-sm">
+              Cuando pase, saldrá solo el del año siguiente en las mismas
+              fechas.
+            </span>
+          </span>
+        </label>
+
         <p role="alert" className="text-bad text-sm empty:hidden">
           {problem && PROBLEMS[problem]}
         </p>
@@ -171,9 +191,7 @@ export default function ReminderDialog({
               Borrar
             </button>
           )}
-          <button className="button-primary min-h-12 flex-1">
-            Guardar recordatorio
-          </button>
+          <button className="button-primary min-h-12 flex-1">Guardar</button>
         </div>
       </form>
     </Dialog>

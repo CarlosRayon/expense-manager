@@ -23,6 +23,12 @@ export class CalendarDate {
     return new CalendarDate(Month.of(date), date.getDate())
   }
 
+  /** The same day of another year. The 29th of February can become the 28th. */
+  plusYears(years: number): CalendarDate {
+    const month = this.month.plus(years * 12)
+    return new CalendarDate(month, Math.min(this.day, month.lastDay))
+  }
+
   isBefore(other: CalendarDate): boolean {
     return this.toString() < other.toString()
   }

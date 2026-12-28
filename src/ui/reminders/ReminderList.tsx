@@ -1,4 +1,4 @@
-import { Clock } from 'lucide-react'
+import { Clock, type LucideIcon, Repeat } from 'lucide-react'
 import type { CalendarDate } from '@/modules/expenses/domain/CalendarDate'
 import { type Reminder, statusOf } from '@/modules/expenses/domain/Reminder'
 import { CATEGORY_ICONS } from '@/ui/categoryIcons'
@@ -22,7 +22,7 @@ export default function ReminderList({
   return (
     <ul className="card divide-line divide-y overflow-hidden">
       {reminders.map((reminder) => {
-        const { id, category, comment } = reminder
+        const { id, category, comment, isYearly } = reminder
         const Icon = CATEGORY_ICONS[category]
         const isOpen = statusOf(reminder, today) === 'open'
         return (
@@ -41,22 +41,39 @@ export default function ReminderList({
                 <span className="text-muted block text-sm">
                   {labelOf(category)} · {describeDates(reminder, today)}
                 </span>
-                <span
-                  className={`mt-1 inline-flex items-center gap-1.5 text-sm ${isOpen ? 'bg-warn-surface text-warn rounded-lg px-2 py-0.5 font-medium' : ''}`}
-                >
-                  {describeWait(reminder, today)}
-                </span>
-                {unsent.has(id) && (
-                  <span className="text-muted ml-2 inline-flex items-center gap-1 text-sm">
-                    <Clock aria-hidden className="size-3.5" />
-                    Sin enviar
+                <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  <span
+                    className={
+                      isOpen
+                        ? 'bg-warn-surface text-warn rounded-lg px-2 py-0.5 font-medium'
+                        : ''
+                    }
+                  >
+                    {describeWait(reminder, today)}
                   </span>
-                )}
+                  {isYearly && <Note icon={Repeat}>Cada año</Note>}
+                  {unsent.has(id) && <Note icon={Clock}>Sin enviar</Note>}
+                </span>
               </span>
             </button>
           </li>
         )
       })}
     </ul>
+  )
+}
+
+function Note({
+  icon: Icon,
+  children,
+}: {
+  icon: LucideIcon
+  children: string
+}) {
+  return (
+    <span className="text-muted flex items-center gap-1">
+      <Icon aria-hidden className="size-3.5" />
+      {children}
+    </span>
   )
 }

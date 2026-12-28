@@ -38,6 +38,7 @@ it.each([
     comment: 'IBI',
     from: CalendarDate.parse(from)!,
     until: until ? CalendarDate.parse(until) : null,
+    isYearly: false,
     isDeleted: false,
   }
   expect(describeDates(reminder, today)).toBe(dates)

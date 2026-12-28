@@ -155,8 +155,14 @@ function newPhone() {
     /** Like "IBI, casa, 2027-09-01, 2027-11-05". */
     reminders: async () =>
       currentReminders(await store.read()).map(
-        ({ comment, category, from, until }) =>
-          [comment, category, from, ...(until ? [until] : [])].join(', ')
+        ({ comment, category, from, until, isYearly }) =>
+          [
+            comment,
+            category,
+            from,
+            ...(until ? [until] : []),
+            ...(isYearly ? ['every year'] : []),
+          ].join(', ')
       ),
     reminderQueue: async () =>
       (await store.read()).reminderChanges.map(({ comment }) => comment),
@@ -711,6 +717,7 @@ describe('reminders', () => {
     comment: 'IBI',
     from: day('2027-09-01'),
     until: day('2027-11-05'),
+    isYearly: false,
     isDeleted: false,
     ...values,
   })
@@ -719,7 +726,11 @@ describe('reminders', () => {
     const [carlos, ines] = [newPhone(), newPhone()]
     carlos.server.network = 'offline'
     expect(await carlos.remind(reminder({ comment: ' IBI ' }))).toBe('done')
-    const insurance = { category: 'coche', until: null } as const
+    const insurance = {
+      category: 'coche',
+      until: null,
+      isYearly: true,
+    } as const
     await carlos.remind(reminder({ ...insurance, comment: 'Seguro' }))
     await carlos.sync()
     expect(await carlos.reminderQueue()).toEqual(['IBI', 'Seguro'])
@@ -731,7 +742,7 @@ describe('reminders', () => {
     for (const phone of [carlos, ines]) {
       expect((await phone.reminders()).sort()).toEqual([
         'IBI, casa, 2027-09-01, 2027-11-05',
-        'Seguro, coche, 2027-09-01',
+        'Seguro, coche, 2027-09-01, every year',
       ])
     }
   })
@@ -745,6 +756,12 @@ describe('reminders', () => {
     await ines.sync()
     await carlos.sync()
     expect(await carlos.reminders()).toEqual(['IBI, casa, 2027-10-01'])
+    await ines.remind({ ...ibi, isYearly: true })
+    await ines.sync()
+    await carlos.sync()
+    expect(await carlos.reminders()).toEqual([
+      'IBI, casa, 2027-09-01, 2027-11-05, every year',
+    ])
 
     await carlos.forgetReminder(ibi)
     expect(await carlos.reminders()).toEqual([])

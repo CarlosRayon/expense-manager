@@ -64,6 +64,7 @@ export const reminders = pgTable(
     startsOn: date('starts_on').notNull(),
     /** Last day of the period. Null when it is a single day. */
     endsOn: date('ends_on'),
+    isYearly: boolean('is_yearly').notNull().default(false),
     isDeleted: boolean('is_deleted').notNull().default(false),
   },
   (table) => [
