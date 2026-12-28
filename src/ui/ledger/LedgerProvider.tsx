@@ -9,17 +9,20 @@ import {
   useMemo,
   useState,
 } from 'react'
+import type { SaveReminderResult } from '@/modules/expenses/application/ManageReminders'
 import type { RenameResult } from '@/modules/expenses/application/ManageTags'
 import type { SettleResult } from '@/modules/expenses/application/SettleFromDevice'
 import type { SyncResult } from '@/modules/expenses/application/SyncDevice'
 import type { CategoryId } from '@/modules/expenses/domain/Category'
 import {
   currentExpenses,
+  currentReminders,
   currentTags,
   type DeviceLedger,
 } from '@/modules/expenses/domain/DeviceLedger'
 import type { Expense } from '@/modules/expenses/domain/Expense'
 import type { SettleRequest } from '@/modules/expenses/domain/LedgerServer'
+import type { Reminder } from '@/modules/expenses/domain/Reminder'
 import type { Tag } from '@/modules/expenses/domain/Tag'
 import { requestBackgroundSync } from '@/modules/expenses/infrastructure/device/backgroundSync'
 import { deviceUseCases } from '@/modules/expenses/infrastructure/device/container'
@@ -30,6 +33,7 @@ interface LedgerContextValue {
   expenses: Expense[]
   /** Deleted ones included: some expenses may still have them. */
   tags: Tag[]
+  reminders: Reminder[]
   sync: 'syncing' | SyncResult
   /** Nothing to show yet: it is being read, or downloaded for the first time. */
   isLoading: boolean
@@ -42,6 +46,8 @@ interface LedgerContextValue {
   createTag: (category: CategoryId, name: string) => Promise<Tag | null>
   renameTag: (tag: Tag, name: string) => Promise<RenameResult>
   removeTag: (tag: Tag) => Promise<void>
+  saveReminder: (reminder: Reminder) => Promise<SaveReminderResult>
+  removeReminder: (reminder: Reminder) => Promise<void>
   settle: (request: SettleRequest) => Promise<SettleResult>
   /** Deletes the copy of the device. */
   forget: () => Promise<void>
@@ -116,6 +122,7 @@ export default function LedgerProvider({ children }: { children: ReactNode }) {
       ledger,
       expenses: ledger ? currentExpenses(ledger) : [],
       tags: ledger ? currentTags(ledger) : [],
+      reminders: ledger ? currentReminders(ledger) : [],
       sync,
       isLoading: !ledger || (sync === 'syncing' && !ledger.syncedAt),
       isBroken,
@@ -130,6 +137,10 @@ export default function LedgerProvider({ children }: { children: ReactNode }) {
       renameTag: (tag, name) =>
         change(deviceUseCases().manageTags.rename(tag, name)),
       removeTag: (tag) => change(deviceUseCases().manageTags.remove(tag)),
+      saveReminder: (reminder) =>
+        change(deviceUseCases().manageReminders.save(reminder)),
+      removeReminder: (reminder) =>
+        change(deviceUseCases().manageReminders.remove(reminder)),
       settle: async (request) => {
         const result = await deviceUseCases().settleMonth.execute(request)
         const hasAnswered = result === 'done' || result === 'changed'

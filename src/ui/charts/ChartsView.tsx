@@ -10,7 +10,7 @@ import type { CategoryId } from '@/modules/expenses/domain/Category'
 import { accountsByMonth } from '@/modules/expenses/domain/accountsByMonth'
 import { Month } from '@/modules/expenses/domain/Month'
 import { useLedger } from '@/ui/ledger/LedgerProvider'
-import LoadingExpenses from '@/ui/ledger/LoadingExpenses'
+import Loading from '@/ui/ledger/Loading'
 import AverageCard from './AverageCard'
 import CategoryRanking from './CategoryRanking'
 import ChartFilters from './ChartFilters'
@@ -35,7 +35,7 @@ export default function ChartsView() {
     [accounts, tags, period, category, today]
   )
 
-  if (isLoading) return <LoadingExpenses />
+  if (isLoading) return <Loading />
 
   const query = { period, category }
   const currentMonth = Month.parse(today)!

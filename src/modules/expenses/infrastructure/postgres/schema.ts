@@ -55,6 +55,27 @@ export const tags = pgTable(
   ]
 )
 
+export const reminders = pgTable(
+  'reminders',
+  {
+    id: uuid().primaryKey(),
+    category: text().$type<CategoryId>().notNull(),
+    comment: text().notNull(),
+    startsOn: date('starts_on').notNull(),
+    /** Last day of the period. Null when it is a single day. */
+    endsOn: date('ends_on'),
+    isYearly: boolean('is_yearly').notNull().default(false),
+    isDeleted: boolean('is_deleted').notNull().default(false),
+  },
+  (table) => [
+    check(
+      'reminder_comment_is_valid',
+      sql`char_length(${table.comment}) between 1 and 200`
+    ),
+    check('period_has_an_order', sql`${table.endsOn} > ${table.startsOn}`),
+  ]
+)
+
 export const expenses = pgTable(
   'expenses',
   {

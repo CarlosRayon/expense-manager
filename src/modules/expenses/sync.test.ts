@@ -15,13 +15,19 @@ import {
   syncReplyToData,
   syncRequestToData,
 } from './application/ledgerData'
+import { ManageReminders } from './application/ManageReminders'
 import { ManageTags } from './application/ManageTags'
 import { SettleFromDevice } from './application/SettleFromDevice'
 import { SettleMonth } from './application/SettleMonth'
 import { SyncDevice } from './application/SyncDevice'
 import { SyncLedger } from './application/SyncLedger'
+import { CalendarDate } from './domain/CalendarDate'
 import type { CategoryId } from './domain/Category'
-import { currentExpenses, currentTags } from './domain/DeviceLedger'
+import {
+  currentExpenses,
+  currentReminders,
+  currentTags,
+} from './domain/DeviceLedger'
 import type { Expense } from './domain/Expense'
 import {
   type LedgerServer,
@@ -31,6 +37,7 @@ import {
 } from './domain/LedgerServer'
 import { Money } from './domain/Money'
 import { Month } from './domain/Month'
+import type { Reminder } from './domain/Reminder'
 import { type Tag, tagOf, tagsInUse } from './domain/Tag'
 import { accountOf } from './domain/accountsByMonth'
 import { IndexedDbLedgerStore } from './infrastructure/device/IndexedDbLedgerStore'
@@ -97,6 +104,7 @@ function newPhone() {
   const sync = new SyncDevice(store, server, clock)
   const changes = new ChangeExpenses(store)
   const tags = new ManageTags(store)
+  const reminders = new ManageReminders(store)
   const settle = new SettleFromDevice(store, server, sync, clock)
   return {
     server,
@@ -142,6 +150,22 @@ function newPhone() {
     },
     tagQueue: async () =>
       (await store.read()).tagChanges.map(({ name }) => name),
+    remind: (reminder: Reminder) => reminders.save(reminder),
+    forgetReminder: (reminder: Reminder) => reminders.remove(reminder),
+    /** Like "IBI, casa, 2027-09-01, 2027-11-05". */
+    reminders: async () =>
+      currentReminders(await store.read()).map(
+        ({ comment, category, from, until, isYearly }) =>
+          [
+            comment,
+            category,
+            from,
+            ...(until ? [until] : []),
+            ...(isYearly ? ['every year'] : []),
+          ].join(', ')
+      ),
+    reminderQueue: async () =>
+      (await store.read()).reminderChanges.map(({ comment }) => comment),
     queue: async () =>
       (await store.read()).changes.map(({ conflict }) =>
         conflict ? 'conflict' : 'waiting'
@@ -180,7 +204,7 @@ async function twoPhones() {
 beforeAll(() => migrate(db, { migrationsFolder: 'migrations' }))
 beforeEach(async () => {
   clock.today = '2026-12-27T12:00Z'
-  await client.exec('truncate expenses, monthly_accounts, tags')
+  await client.exec('truncate expenses, monthly_accounts, tags, reminders')
 })
 
 describe('two phones', () => {
@@ -677,7 +701,144 @@ describe('tags', () => {
     await ines.save({ ...shared, category: 'ocio', tagId: undefined })
     await ines.sync()
     expect(await ines.tagged()).toEqual([undefined])
-    expect(readSyncRequest({ changes: [] })).toEqual({ changes: [], tags: [] })
+    expect(readSyncRequest({ changes: [] })).toEqual({
+      changes: [],
+      tags: [],
+      reminders: [],
+    })
+  })
+})
+
+describe('reminders', () => {
+  const day = (text: string) => CalendarDate.parse(text)!
+  const reminder = (values: Partial<Reminder> = {}): Reminder => ({
+    id: crypto.randomUUID(),
+    category: 'casa',
+    comment: 'IBI',
+    from: day('2027-09-01'),
+    until: day('2027-11-05'),
+    isYearly: false,
+    isDeleted: false,
+    ...values,
+  })
+
+  it('reach the other phone, also the ones written offline', async () => {
+    const [carlos, ines] = [newPhone(), newPhone()]
+    carlos.server.network = 'offline'
+    expect(await carlos.remind(reminder({ comment: ' IBI ' }))).toBe('done')
+    const insurance = {
+      category: 'coche',
+      until: null,
+      isYearly: true,
+    } as const
+    await carlos.remind(reminder({ ...insurance, comment: 'Seguro' }))
+    await carlos.sync()
+    expect(await carlos.reminderQueue()).toEqual(['IBI', 'Seguro'])
+
+    carlos.server.network = 'ok'
+    await carlos.sync()
+    await ines.sync()
+    expect(await carlos.reminderQueue()).toEqual([])
+    for (const phone of [carlos, ines]) {
+      expect((await phone.reminders()).sort()).toEqual([
+        'IBI, casa, 2027-09-01, 2027-11-05',
+        'Seguro, coche, 2027-09-01, every year',
+      ])
+    }
+  })
+
+  it('can be changed and deleted from any phone', async () => {
+    const [carlos, ines, ibi] = [newPhone(), newPhone(), reminder()]
+    await carlos.remind(ibi)
+    await carlos.sync()
+    await ines.sync()
+    await ines.remind({ ...ibi, from: day('2027-10-01'), until: null })
+    await ines.sync()
+    await carlos.sync()
+    expect(await carlos.reminders()).toEqual(['IBI, casa, 2027-10-01'])
+    await ines.remind({ ...ibi, isYearly: true })
+    await ines.sync()
+    await carlos.sync()
+    expect(await carlos.reminders()).toEqual([
+      'IBI, casa, 2027-09-01, 2027-11-05, every year',
+    ])
+
+    await carlos.forgetReminder(ibi)
+    expect(await carlos.reminders()).toEqual([])
+    await carlos.sync()
+    await ines.sync()
+    expect(await carlos.reminderQueue()).toEqual([])
+    expect(await ines.reminders()).toEqual([])
+  })
+
+  it('stay as the last phone to arrive says', async () => {
+    const [carlos, ines, ibi] = [newPhone(), newPhone(), reminder()]
+    await carlos.remind(ibi)
+    await carlos.sync()
+    await ines.sync()
+    await carlos.forgetReminder(ibi)
+    await ines.remind({ ...ibi, comment: 'IBI de la casa' })
+    await carlos.sync()
+    await ines.sync()
+    await carlos.sync()
+    for (const phone of [carlos, ines]) {
+      expect(await phone.reminders()).toEqual([
+        'IBI de la casa, casa, 2027-09-01, 2027-11-05',
+      ])
+    }
+  })
+
+  it('keep what is changed while a request is on its way', async () => {
+    const [phone, ibi] = [newPhone(), reminder()]
+    await phone.remind(ibi)
+    phone.server.meanwhile = () => phone.remind({ ...ibi, comment: 'Basuras' })
+    await phone.sync()
+    expect(await phone.reminderQueue()).toEqual(['Basuras'])
+    phone.server.network = 'loses-answers'
+    await phone.sync()
+    expect(await phone.reminderQueue()).toEqual(['Basuras'])
+    phone.server.network = 'ok'
+    await phone.sync()
+    expect(await phone.reminderQueue()).toEqual([])
+    expect(await phone.reminders()).toHaveLength(1)
+  })
+
+  it('send nothing when nothing has changed', async () => {
+    const [phone, ibi] = [newPhone(), reminder()]
+    await phone.remind(ibi)
+    await phone.sync()
+    await phone.remind({ ...ibi, from: day('2027-09-01') })
+    expect(await phone.reminderQueue()).toEqual([])
+  })
+
+  it('are not saved without a comment or ending before they start', async () => {
+    const phone = newPhone()
+    const wrong = { comment: 'x'.repeat(201) }
+    expect(await phone.remind(reminder({ comment: ' ' }))).toBe('wrong-comment')
+    expect(await phone.remind(reminder(wrong))).toBe('wrong-comment')
+    expect(await phone.remind(reminder({ until: day('2027-08-31') }))).toBe(
+      'ends-before-it-starts'
+    )
+    expect(await phone.reminders()).toEqual([])
+  })
+
+  it('stay on the device after paying a month', async () => {
+    const { carlos } = await twoPhones()
+    await carlos.remind(reminder())
+    expect(await carlos.settle()).toBe('done')
+    expect(await carlos.reminders()).toHaveLength(1)
+  })
+
+  it('wait for a server that does not know them yet', async () => {
+    const phone = newPhone()
+    await phone.remind(reminder())
+    const reply = { expenses: [], payments: [], results: [] }
+    vi.spyOn(phone.server, 'sync').mockResolvedValueOnce(readSyncReply(reply))
+    await phone.sync()
+    expect(await phone.reminderQueue()).toEqual(['IBI'])
+    await phone.sync()
+    expect(await phone.reminderQueue()).toEqual([])
+    expect(await phone.reminders()).toHaveLength(1)
   })
 })
 
@@ -686,7 +847,21 @@ describe('data from outside', () => {
   const [valid] = syncRequestToData({
     changes: [{ expense: expense(1), isDeleted: false, baseRevision: 0 }],
     tags: [],
+    reminders: [],
   }).changes
+  const reminder = {
+    id: crypto.randomUUID(),
+    category: 'casa',
+    comment: 'IBI',
+    from: '2027-09-01',
+    until: '2027-11-05',
+    isDeleted: false,
+  }
+
+  it('is accepted when nothing is wrong', () => {
+    const data = { changes: [valid], tags: [tag], reminders: [reminder] }
+    expect(readSyncRequest(data).reminders).toHaveLength(1)
+  })
 
   it.each([
     ['nothing', null],
@@ -698,6 +873,16 @@ describe('data from outside', () => {
     }).map(([field, value]): [string, unknown] => [
       `a wrong ${field} of a tag`,
       { changes: [], tags: [{ ...tag, [field]: value }] },
+    ]),
+    ...Object.entries({
+      id: 'casa',
+      category: 'regalos',
+      comment: ' ',
+      from: '2027-02-29',
+      until: '2027-08-31',
+    }).map(([field, value]): [string, unknown] => [
+      `a wrong ${field} of a reminder`,
+      { changes: [], reminders: [{ ...reminder, [field]: value }] },
     ]),
     ...Object.entries({
       id: "'; drop table expenses",

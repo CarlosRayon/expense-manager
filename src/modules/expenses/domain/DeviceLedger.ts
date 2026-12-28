@@ -6,7 +6,9 @@ import {
   type VersionedExpense,
 } from './ExpenseChange'
 import type { LedgerSnapshot } from './Ledger'
-import { isSameTag, mergeTags, type Tag } from './Tag'
+import { mergeById } from './mergeById'
+import { isSameReminder, type Reminder } from './Reminder'
+import { isSameTag, type Tag } from './Tag'
 
 /**
  * The copy of the accounts that each device keeps. Changes are written here
@@ -17,6 +19,8 @@ export interface DeviceLedger extends LedgerSnapshot {
   changes: QueuedChange[]
   /** Also waiting. The last one to arrive wins: it is only a name. */
   tagChanges: Tag[]
+  /** Like the tags: the last one to arrive wins. */
+  reminderChanges: Reminder[]
   /** Null until the first contact with the server. */
   syncedAt: Date | null
 }
@@ -34,8 +38,10 @@ export const EMPTY_LEDGER: DeviceLedger = {
   expenses: [],
   payments: [],
   tags: [],
+  reminders: [],
   changes: [],
   tagChanges: [],
+  reminderChanges: [],
   syncedAt: null,
 }
 
@@ -57,16 +63,39 @@ export function currentExpenses(ledger: DeviceLedger): Expense[] {
 
 /** Deleted ones included, with the changes that are waiting on top. */
 export const currentTags = ({ tags, tagChanges }: DeviceLedger): Tag[] =>
-  mergeTags(tags, tagChanges)
+  mergeById(tags, tagChanges)
 
-export function countWaiting({ changes, tagChanges }: DeviceLedger): number {
-  return changes.length + tagChanges.length
+/** Without the deleted ones, and with the changes that are waiting. */
+export const currentReminders = ({
+  reminders,
+  reminderChanges,
+}: DeviceLedger): Reminder[] =>
+  mergeById(reminders, reminderChanges).filter(({ isDeleted }) => !isDeleted)
+
+export function countWaiting(ledger: DeviceLedger): number {
+  const { changes, tagChanges, reminderChanges } = ledger
+  return changes.length + tagChanges.length + reminderChanges.length
 }
 
 export function changeTag(ledger: DeviceLedger, tag: Tag): DeviceLedger {
   const isKnown = currentTags(ledger).some((known) => isSameTag(known, tag))
   if (isKnown) return ledger
-  return { ...ledger, tagChanges: mergeTags(ledger.tagChanges, [tag]) }
+  return { ...ledger, tagChanges: mergeById(ledger.tagChanges, [tag]) }
+}
+
+export function changeReminder(
+  ledger: DeviceLedger,
+  reminder: Reminder
+): DeviceLedger {
+  const { reminders, reminderChanges } = ledger
+  const isKnown = mergeById(reminders, reminderChanges).some((known) =>
+    isSameReminder(known, reminder)
+  )
+  if (isKnown) return ledger
+  return {
+    ...ledger,
+    reminderChanges: mergeById(reminderChanges, [reminder]),
+  }
 }
 
 export function changeExpense(
@@ -119,8 +148,20 @@ export function receive(
   const tagChanges = ledger.tagChanges.filter(
     (change) => !reply.tags.some((tag) => isSameTag(tag, change))
   )
-  const { expenses, payments, tags } = reply
-  return { expenses, payments, tags, changes, tagChanges, syncedAt: now }
+  const reminderChanges = ledger.reminderChanges.filter(
+    (change) => !reply.reminders.some((item) => isSameReminder(item, change))
+  )
+  const { expenses, payments, tags, reminders } = reply
+  return {
+    expenses,
+    payments,
+    tags,
+    reminders,
+    changes,
+    tagChanges,
+    reminderChanges,
+    syncedAt: now,
+  }
 }
 
 export function resolveConflict(

@@ -23,6 +23,19 @@ interface CategoryListProps {
   onExport: () => void
 }
 
+const PAYER_PANEL: Record<PayerId, string> = {
+  carlos: 'bg-carlos-soft',
+  ines: 'bg-ines-soft',
+  // It is of both, so it takes the place of both.
+  comun: 'bg-comun-soft md:col-span-2',
+}
+
+const PAYER_EDGE: Record<PayerId, string> = {
+  carlos: 'border-carlos-edge',
+  ines: 'border-ines-edge',
+  comun: 'border-comun-edge',
+}
+
 export default function CategoryList({
   account,
   tags,
@@ -39,11 +52,8 @@ export default function CategoryList({
   const largest = Math.max(...totals.map(({ cents }) => cents), 1)
 
   return (
-    <section
-      aria-labelledby="categories-title"
-      className="card px-4 py-2 md:px-6"
-    >
-      <div className="flex min-h-11 items-center justify-between gap-3 pt-3 pb-1">
+    <section aria-labelledby="categories-title">
+      <div className="mb-3 flex min-h-11 items-center justify-between gap-3">
         <h2 id="categories-title" className="text-xl font-bold">
           Gastos por concepto
         </h2>
@@ -54,23 +64,27 @@ export default function CategoryList({
           </button>
         )}
       </div>
-      <ul className="divide-line divide-y">
+      <ul className="space-y-3">
         {totals.map(({ category: id, paid, cents }) => {
           const category = CATEGORIES.find((category) => category.id === id)!
           const Icon = CATEGORY_ICONS[id]
           const expenses = account.expenses.filter(
             (expense) => expense.category === id
           )
-          const paidBy = (payer: PayerId) => account.expensesOf(payer, id)
           const hasShared = expenses.some(({ payer }) => payer !== 'comun')
+          const hasJoint = expenses.some(({ payer }) => payer === 'comun')
+          const payers = [
+            ...(hasShared ? PEOPLE : []),
+            ...(hasJoint ? [JOINT_ACCOUNT] : []),
+          ]
           return (
             <li
               key={id}
-              className="grid grid-cols-2 gap-x-3 gap-y-3 py-3 md:gap-x-6 lg:grid-cols-[21rem_1fr_1fr]"
+              className="card overflow-hidden lg:grid lg:grid-cols-[23rem_1fr]"
             >
-              <div className="col-span-2 lg:col-span-1">
+              <div className="bg-heading lg:border-line px-4 py-3 lg:border-r">
                 <div className="flex items-center gap-3">
-                  <span className="bg-field grid size-10 shrink-0 place-items-center rounded-xl">
+                  <span className="bg-surface grid size-10 shrink-0 place-items-center rounded-xl">
                     <Icon aria-hidden className="size-5" />
                   </span>
                   <div className="min-w-0">
@@ -87,7 +101,7 @@ export default function CategoryList({
                   <button
                     onClick={() => onAdd(id)}
                     aria-label={`Añadir gasto de ${category.label}`}
-                    className="border-line hover:bg-field grid size-11 shrink-0 place-items-center rounded-xl border not-[p+&]:ml-auto"
+                    className="border-line bg-surface hover:bg-field grid size-11 shrink-0 place-items-center rounded-xl border not-[p+&]:ml-auto"
                   >
                     <Plus aria-hidden className="size-5" />
                   </button>
@@ -100,29 +114,20 @@ export default function CategoryList({
                   />
                 )}
               </div>
-              {hasShared &&
-                PEOPLE.map((person) => (
-                  <PayerExpenses
-                    key={person.id}
-                    payer={person}
-                    totalCents={paid[person.id].cents}
-                    expenses={paidBy(person.id)}
-                    tags={tags}
-                    unsent={unsent}
-                    onEdit={onEdit}
-                    className="md:col-span-1"
-                  />
-                ))}
-              {paidBy('comun').length > 0 && (
-                <PayerExpenses
-                  payer={JOINT_ACCOUNT}
-                  totalCents={paid.comun.cents}
-                  expenses={paidBy('comun')}
-                  tags={tags}
-                  unsent={unsent}
-                  onEdit={onEdit}
-                  className="lg:col-start-2"
-                />
+              {expenses.length > 0 && (
+                <div className="grid gap-2.5 p-2.5 md:grid-cols-2 lg:gap-3 lg:p-3">
+                  {payers.map((payer) => (
+                    <PayerExpenses
+                      key={payer.id}
+                      payer={payer}
+                      totalCents={paid[payer.id].cents}
+                      expenses={account.expensesOf(payer.id, id)}
+                      tags={tags}
+                      unsent={unsent}
+                      onEdit={onEdit}
+                    />
+                  ))}
+                </div>
               )}
             </li>
           )
@@ -139,7 +144,6 @@ function PayerExpenses({
   tags,
   unsent,
   onEdit,
-  className,
 }: {
   payer: Payer
   totalCents: number
@@ -147,13 +151,14 @@ function PayerExpenses({
   tags: Tag[]
   unsent: Set<string>
   onEdit: (expense: Expense) => void
-  className: string
 }) {
   // An empty cell keeps each person always on the same side.
   if (expenses.length === 0) return <div className="hidden md:block" />
 
   return (
-    <div className={`col-span-2 min-w-0 ${className}`}>
+    <div
+      className={`min-w-0 rounded-xl px-3 pt-2.5 pb-3 ${PAYER_PANEL[payer.id]}`}
+    >
       <p className="mb-2 flex flex-wrap items-center gap-x-2 text-sm">
         <span
           aria-hidden
@@ -173,7 +178,7 @@ function PayerExpenses({
               <button
                 onClick={() => onEdit(expense)}
                 aria-label={`${describeExpense(expense, tags)}${isUnsent ? ', sin enviar' : ''}. Cambiar`}
-                className="bg-field border-line hover:border-muted flex min-h-10 max-w-full items-center gap-1.5 rounded-xl border px-3"
+                className={`bg-surface hover:border-muted flex min-h-10 max-w-full items-center gap-1.5 rounded-xl border px-3 ${PAYER_EDGE[payer.id]}`}
               >
                 {isUnsent && (
                   <Clock aria-hidden className="text-muted size-3.5 shrink-0" />

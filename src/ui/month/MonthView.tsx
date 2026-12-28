@@ -1,6 +1,5 @@
 'use client'
 
-import { Plus } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import type { CategoryId } from '@/modules/expenses/domain/Category'
@@ -10,8 +9,9 @@ import {
   accountOf,
   accountsByMonth,
 } from '@/modules/expenses/domain/accountsByMonth'
+import AddButton from '@/ui/AddButton'
 import { useLedger } from '@/ui/ledger/LedgerProvider'
-import LoadingExpenses from '@/ui/ledger/LoadingExpenses'
+import Loading from '@/ui/ledger/Loading'
 import CategoryList from './CategoryList'
 import ExpenseDialog from './ExpenseDialog'
 import ExportDialog from './ExportDialog'
@@ -31,7 +31,7 @@ export default function MonthView() {
   const [editing, setEditing] = useState<Editing | null>(null)
   const [isExporting, setIsExporting] = useState(false)
 
-  if (!ledger || isLoading) return <LoadingExpenses />
+  if (!ledger || isLoading) return <Loading />
 
   const today = new Date()
   const currentMonth = Month.of(today)
@@ -69,13 +69,9 @@ export default function MonthView() {
         />
         <KeepImporter key={`note-${month}`} account={account} />
       </div>
-      <button
-        onClick={() => setEditing({ category: null })}
-        className="button-primary fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 min-h-14 rounded-2xl shadow-lg md:right-8 md:bottom-4"
-      >
-        <Plus aria-hidden className="size-5" />
+      <AddButton onClick={() => setEditing({ category: null })}>
         Añadir gasto
-      </button>
+      </AddButton>
       {editing && (
         <ExpenseDialog
           expense={'expense' in editing ? editing.expense : null}
