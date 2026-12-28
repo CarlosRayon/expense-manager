@@ -34,6 +34,35 @@
   --ines: light-dark(#d9622b, #d9703a);
   --comun: light-dark(#00a085, #2bb39a);
 
+  /* Behind what each one paid, and around it. Text has to be readable on top. */
+  --carlos-soft: light-dark(
+    color-mix(in oklab, var(--carlos) 9%, var(--surface)),
+    color-mix(in oklab, var(--carlos) 14%, var(--surface))
+  );
+  --carlos-edge: light-dark(
+    color-mix(in oklab, var(--carlos) 24%, var(--surface)),
+    color-mix(in oklab, var(--carlos) 30%, var(--surface))
+  );
+  --ines-soft: light-dark(
+    color-mix(in oklab, var(--ines) 9%, var(--surface)),
+    color-mix(in oklab, var(--ines) 14%, var(--surface))
+  );
+  --ines-edge: light-dark(
+    color-mix(in oklab, var(--ines) 24%, var(--surface)),
+    color-mix(in oklab, var(--ines) 30%, var(--surface))
+  );
+  --comun-soft: light-dark(
+    color-mix(in oklab, var(--comun) 9%, var(--surface)),
+    color-mix(in oklab, var(--comun) 14%, var(--surface))
+  );
+  --comun-edge: light-dark(
+    color-mix(in oklab, var(--comun) 24%, var(--surface)),
+    color-mix(in oklab, var(--comun) 30%, var(--surface))
+  );
+
+  /* Behind the heading of a card. Gray, as it is not of anyone. */
+  --heading: color-mix(in oklab, var(--ink) 5%, var(--surface));
+
   /* What is not of anyone in a chart. The soft one is for what is incomplete. */
   --bar: color-mix(in oklab, var(--ink) 55%, var(--surface));
   --bar-soft: color-mix(in oklab, var(--ink) 28%, var(--surface));
@@ -67,6 +96,13 @@
   --color-carlos: var(--carlos);
   --color-ines: var(--ines);
   --color-comun: var(--comun);
+  --color-carlos-soft: var(--carlos-soft);
+  --color-carlos-edge: var(--carlos-edge);
+  --color-ines-soft: var(--ines-soft);
+  --color-ines-edge: var(--ines-edge);
+  --color-comun-soft: var(--comun-soft);
+  --color-comun-edge: var(--comun-edge);
+  --color-heading: var(--heading);
   --color-bar: var(--bar);
   --color-bar-soft: var(--bar-soft);
   --color-good: var(--good);
