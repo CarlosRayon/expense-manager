@@ -241,6 +241,21 @@ describe('tags', () => {
     expect(report(expenses, { category: 'ocio' }, { tags }).tags).toEqual([])
     expect(report(expenses, {}, { tags }).tags).toEqual([])
   })
+
+  it('tells when the only ones are of the current month', () => {
+    const expenses = [
+      spent('2026-11', 60),
+      spent('2026-12', 30, 'compras', 'ines', lidl.id),
+      spent('2026-12', 70, 'ocio'),
+    ]
+    const taggedMonth = (query: Partial<SpendingQuery>) =>
+      report(expenses, query, { tags }).taggedCurrentMonth?.toString()
+
+    expect(report(expenses, { category: 'compras' }, { tags }).tags).toEqual([])
+    expect(taggedMonth({ category: 'compras' })).toBe('2026-12')
+    expect(taggedMonth({ category: 'ocio' })).toBeUndefined()
+    expect(taggedMonth({ category: 'compras', period: 2025 })).toBeUndefined()
+  })
 })
 
 describe('who pays', () => {

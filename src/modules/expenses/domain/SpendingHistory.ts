@@ -52,9 +52,12 @@ export class SpendingHistory {
       .map((month) => this.accounts.get(month.toString())!)
   }
 
+  expensesOf(month: Month): readonly Expense[] {
+    return this.accounts.get(month.toString())?.expenses ?? []
+  }
+
   totalOf(month: Month, matches = everything): Money {
-    const account = this.accounts.get(month.toString())
-    return totalOf(account?.expenses ?? [], matches)
+    return totalOf(this.expensesOf(month), matches)
   }
 
   /** Null when none of the months count. */
