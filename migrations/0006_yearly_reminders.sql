@@ -1,0 +1,1 @@
+ALTER TABLE "reminders" ADD COLUMN "is_yearly" boolean DEFAULT false NOT NULL;

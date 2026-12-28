@@ -1,17 +1,18 @@
 'use client'
 
-import { Repeat, X } from 'lucide-react'
+import { Repeat } from 'lucide-react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { parseAmount } from '@/modules/expenses/domain/AmountExpression'
-import { CATEGORIES, type CategoryId } from '@/modules/expenses/domain/Category'
+import type { CategoryId } from '@/modules/expenses/domain/Category'
 import type { Expense } from '@/modules/expenses/domain/Expense'
 import { Month } from '@/modules/expenses/domain/Month'
 import { PAYERS, type PayerId } from '@/modules/expenses/domain/Payer'
 import { tagOf } from '@/modules/expenses/domain/Tag'
-import Option from '@/ui/Option'
-import { CATEGORY_ICONS } from '@/ui/categoryIcons'
+import CategoryField from '@/ui/CategoryField'
+import Dialog from '@/ui/Dialog'
 import { formatMonthName } from '@/ui/format'
 import { useLedger } from '@/ui/ledger/LedgerProvider'
+import Option from '@/ui/Option'
 import { PAYER_FILL } from '@/ui/SplitBar'
 import TagField, { type TagChoice } from './TagField'
 
@@ -54,10 +55,8 @@ export default function ExpenseDialog({
   const isOldCopy =
     expense?.isRecurring === true && expense.month.isBefore(currentMonth)
 
-  useEffect(() => {
-    dialog.current?.showModal()
-    amountInput.current?.focus()
-  }, [])
+  // Once the dialog is open: autoFocus would be too early.
+  useEffect(() => amountInput.current?.focus(), [])
 
   const close = () => dialog.current?.close()
 
@@ -125,27 +124,13 @@ export default function ExpenseDialog({
   }
 
   return (
-    <dialog
+    <Dialog
       ref={dialog}
+      title={expense ? 'Cambiar gasto' : 'Nuevo gasto'}
+      isFullScreenOnPhones
       onClose={onClose}
-      aria-labelledby="expense-title"
-      className="bg-surface text-ink sm:border-line m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] backdrop:bg-black/50 sm:m-auto sm:h-fit sm:max-h-[calc(100dvh-2rem)] sm:max-w-lg sm:rounded-2xl sm:border"
     >
-      <form onSubmit={handleSubmit} className="space-y-5 p-5 sm:p-6">
-        <div className="flex items-center justify-between">
-          <h2 id="expense-title" className="text-xl font-bold">
-            {expense ? 'Cambiar gasto' : 'Nuevo gasto'}
-          </h2>
-          <button
-            type="button"
-            onClick={close}
-            aria-label="Cerrar sin guardar"
-            className="text-muted hover:bg-field hover:text-ink -mr-2 grid size-11 place-items-center rounded-xl"
-          >
-            <X aria-hidden className="size-5" />
-          </button>
-        </div>
-
+      <form onSubmit={handleSubmit} className="mt-5 space-y-5">
         <div>
           <label htmlFor="amount" className="mb-1.5 block font-medium">
             Importe
@@ -180,32 +165,14 @@ export default function ExpenseDialog({
           </p>
         </div>
 
-        <fieldset>
-          <legend className="mb-1.5 font-medium">Concepto</legend>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {CATEGORIES.map(({ id, label }) => {
-              const Icon = CATEGORY_ICONS[id]
-              return (
-                <Option
-                  key={id}
-                  name="category"
-                  value={id}
-                  required
-                  checked={id === category}
-                  onChange={() => {
-                    setCategory(id)
-                    // Each category has its own.
-                    setTag(null)
-                  }}
-                  className="min-h-12 flex-col py-2 text-sm"
-                >
-                  <Icon aria-hidden className="size-5" />
-                  {label}
-                </Option>
-              )
-            })}
-          </div>
-        </fieldset>
+        <CategoryField
+          value={category}
+          onChange={(category) => {
+            setCategory(category)
+            // Each category has its own.
+            setTag(null)
+          }}
+        />
 
         <fieldset>
           <legend className="mb-1.5 font-medium">¿Quién ha pagado?</legend>
@@ -359,7 +326,7 @@ export default function ExpenseDialog({
           </div>
         )}
       </form>
-    </dialog>
+    </Dialog>
   )
 }
 

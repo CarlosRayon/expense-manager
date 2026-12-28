@@ -36,6 +36,20 @@
       "when": 1798369485270,
       "tag": "0004_tags",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798453269533,
+      "tag": "0005_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798453917179,
+      "tag": "0006_yearly_reminders",
+      "breakpoints": true
     }
   ]
 }

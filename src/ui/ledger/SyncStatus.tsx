@@ -9,7 +9,11 @@ export default function SyncStatus() {
   const { ledger, sync } = useLedger()
   if (!ledger) return null
 
-  const waiting = changesToSend(ledger).length + ledger.tagChanges.length
+  // Without the conflicts, which wait for a decision.
+  const waiting =
+    changesToSend(ledger).length +
+    ledger.tagChanges.length +
+    ledger.reminderChanges.length
   const unsent = waiting > 0 ? ` · ${waiting} sin enviar` : ''
   const [Icon, text] =
     sync === 'offline'

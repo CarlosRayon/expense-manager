@@ -25,6 +25,7 @@ export class SyncDevice {
         const reply = await this.server.sync({
           changes: sent,
           tags: waiting.tagChanges,
+          reminders: waiting.reminderChanges,
         })
         await this.store.update((ledger) =>
           receive(ledger, sent, reply, this.clock.now())
