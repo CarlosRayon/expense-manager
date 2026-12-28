@@ -93,13 +93,3 @@ export function isSameTag(one: Tag, other: Tag): boolean {
     one.isDeleted === other.isDeleted
   )
 }
-
-/** The first list with the tags of the second one added or replaced. */
-export function mergeTags(
-  tags: readonly Tag[],
-  changed: readonly Tag[]
-): Tag[] {
-  return [
-    ...new Map([...tags, ...changed].map((tag) => [tag.id, tag])).values(),
-  ]
-}

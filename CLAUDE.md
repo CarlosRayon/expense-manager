@@ -20,6 +20,8 @@ src/app, src/ui, src/proxy.ts          entrega (Next.js y React)
   suma en el mes, pero no se reparte ni genera deuda.
 - Una etiqueta (`Tag`) pertenece a un concepto, y un gasto lleva una como mucho: así
   las de un concepto suman su total. El gasto guarda su `id`, no el nombre.
+- Un recordatorio (`Reminder`) es un día o un periodo en el que toca pagar algo. No es
+  un gasto: no suma en ningún sitio. Un día sin hora es un `CalendarDate`, no un `Date`.
 - El dinero se maneja con `Money` (céntimos enteros), nunca con decimales.
 - Al leer una nota nada se descarta en silencio: lo dudoso se avisa (`issues`).
 - Todas las rutas son privadas por defecto (`src/proxy.ts`). Además, cada página y
@@ -45,6 +47,8 @@ envía la cola y recibe la foto completa del servidor.
   ofrecerse, pero los gastos que la tienen la conservan.
 - Las etiquetas van en su propia cola (`tagChanges`) y gana la última en llegar. Su
   `id` sale del primer nombre, para que dos móviles sin conexión creen la misma.
+- Los recordatorios también tienen su cola (`reminderChanges`) y gana el último en
+  llegar. El servidor devuelve también los borrados: así sabe el móvil que llegaron.
 - Los gastos fijos (`isRecurring`) los copia al mes nuevo solo el servidor, al
   sincronizar (`missingCopies`). El `id` de la copia sale del gasto del mes
   anterior, así que nunca se repite. Los meses pasados no cambian.

@@ -3,12 +3,15 @@ import type { ExpenseChange } from './ExpenseChange'
 import type { LedgerSnapshot } from './Ledger'
 import type { Month } from './Month'
 import type { Settlement } from './MonthlyBalance'
+import type { Reminder } from './Reminder'
 import type { Tag } from './Tag'
 
 export interface SyncRequest {
   changes: ExpenseChange[]
   /** The ones that are new or have changed. */
   tags: Tag[]
+  /** The same. */
+  reminders: Reminder[]
 }
 
 export interface SettleRequest {

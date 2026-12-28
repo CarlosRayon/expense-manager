@@ -1,3 +1,4 @@
+import { CalendarDate } from '../domain/CalendarDate'
 import { CATEGORIES } from '../domain/Category'
 import type { DeviceLedger, SyncReply } from '../domain/DeviceLedger'
 import type { Expense } from '../domain/Expense'
@@ -18,6 +19,7 @@ import type { Payment } from '../domain/MonthlyAccount'
 import type { Settlement } from '../domain/MonthlyBalance'
 import { PAYERS } from '../domain/Payer'
 import { PEOPLE } from '../domain/Person'
+import { cleanReminder, type Reminder } from '../domain/Reminder'
 import { cleanTagName, type Tag } from '../domain/Tag'
 
 /**
@@ -28,13 +30,21 @@ import { cleanTagName, type Tag } from '../domain/Tag'
  */
 export class InvalidData extends Error {}
 
-export function syncRequestToData({ changes, tags }: SyncRequest) {
-  return { changes: changes.map(changeToData), tags }
+export function syncRequestToData({ changes, tags, reminders }: SyncRequest) {
+  return {
+    changes: changes.map(changeToData),
+    tags,
+    reminders: reminders.map(reminderToData),
+  }
 }
 
 export function readSyncRequest(data: unknown): SyncRequest {
-  const { changes, tags } = readObject(data)
-  return { changes: readList(changes, readChange), tags: readTags(tags) }
+  const { changes, tags, reminders } = readObject(data)
+  return {
+    changes: readList(changes, readChange),
+    tags: readTags(tags),
+    reminders: readReminders(reminders),
+  }
 }
 
 export function syncReplyToData(reply: SyncReply) {
@@ -82,12 +92,13 @@ export function deviceLedgerToData(ledger: DeviceLedger) {
       conflict: change.conflict && versionedToData(change.conflict),
     })),
     tagChanges: ledger.tagChanges,
+    reminderChanges: ledger.reminderChanges.map(reminderToData),
     syncedAt: ledger.syncedAt?.toISOString() ?? null,
   }
 }
 
 export function readDeviceLedger(data: unknown): DeviceLedger {
-  const { changes, tagChanges, syncedAt } = readObject(data)
+  const { changes, tagChanges, reminderChanges, syncedAt } = readObject(data)
   return {
     ...readSnapshot(data),
     changes: readList(changes, (item) => {
@@ -98,11 +109,13 @@ export function readDeviceLedger(data: unknown): DeviceLedger {
       }
     }),
     tagChanges: readTags(tagChanges),
+    reminderChanges: readReminders(reminderChanges),
     syncedAt: syncedAt ? readDate(syncedAt) : null,
   }
 }
 
-function snapshotToData({ expenses, payments, tags }: LedgerSnapshot) {
+function snapshotToData(snapshot: LedgerSnapshot) {
+  const { expenses, payments, tags, reminders } = snapshot
   return {
     expenses: expenses.map(versionedToData),
     payments: payments.map((payment) => ({
@@ -111,11 +124,12 @@ function snapshotToData({ expenses, payments, tags }: LedgerSnapshot) {
       paidAt: payment.paidAt.toISOString(),
     })),
     tags,
+    reminders: reminders.map(reminderToData),
   }
 }
 
 function readSnapshot(data: unknown): LedgerSnapshot {
-  const { expenses, payments, tags } = readObject(data)
+  const { expenses, payments, tags, reminders } = readObject(data)
   return {
     expenses: readList(expenses, readVersioned),
     payments: readList(payments, (item): Payment => {
@@ -127,6 +141,7 @@ function readSnapshot(data: unknown): LedgerSnapshot {
       }
     }),
     tags: readTags(tags),
+    reminders: readReminders(reminders),
   }
 }
 
@@ -190,11 +205,8 @@ function readExpense(data: unknown): Expense {
     readObject(data)
   const amount = Money.fromCents(readInteger(cents))
   if (amount.cents === 0) throw new InvalidData('The amount is zero')
-  if (typeof id !== 'string' || !UUID.test(id)) {
-    throw new InvalidData('The expense has no valid id')
-  }
   return {
-    id,
+    id: readUuid(id),
     month: readMonth(month),
     day: day === null ? null : readDay(day),
     payer: readOneOf(person, ids(PAYERS)),
@@ -228,6 +240,38 @@ function readTag(data: unknown): Tag {
     name,
     isDeleted: isDeleted === true,
   }
+}
+
+function reminderToData(reminder: Reminder) {
+  const { id, category, comment, from, until, isDeleted } = reminder
+  return {
+    id,
+    category,
+    comment,
+    from: from.toString(),
+    until: until?.toString() ?? null,
+    isDeleted,
+  }
+}
+
+/** Missing in what the apps without reminders sent or kept. */
+const readReminders = (data: unknown): Reminder[] =>
+  readList(data ?? [], readReminder)
+
+function readReminder(data: unknown): Reminder {
+  const { id, category, comment, from, until, isDeleted } = readObject(data)
+  const reminder = cleanReminder({
+    id: readUuid(id),
+    category: readOneOf(category, ids(CATEGORIES)),
+    comment: typeof comment === 'string' ? comment : '',
+    from: readCalendarDate(from),
+    until: until === null ? null : readCalendarDate(until),
+    isDeleted: isDeleted === true,
+  })
+  if (typeof reminder === 'string') {
+    throw new InvalidData(`Unexpected reminder: ${reminder}`)
+  }
+  return reminder
 }
 
 function settlementToData({ from, to, amount }: Settlement) {
@@ -265,6 +309,13 @@ function readOneOf<T>(data: unknown, options: readonly T[]): T {
   return option
 }
 
+function readUuid(data: unknown): string {
+  if (typeof data !== 'string' || !UUID.test(data)) {
+    throw new InvalidData(`An id was expected: ${data}`)
+  }
+  return data
+}
+
 function readInteger(data: unknown): number {
   if (!Number.isSafeInteger(data)) {
     throw new InvalidData(`An integer was expected: ${data}`)
@@ -282,6 +333,12 @@ function readMonth(data: unknown): Month {
   const month = Month.parse(String(data))
   if (!month) throw new InvalidData(`A month was expected: ${data}`)
   return month
+}
+
+function readCalendarDate(data: unknown): CalendarDate {
+  const date = CalendarDate.parse(String(data))
+  if (!date) throw new InvalidData(`A day was expected: ${data}`)
+  return date
 }
 
 function readDate(data: unknown): Date {

@@ -1,6 +1,7 @@
 import type { VersionedExpense } from './ExpenseChange'
 import type { Month } from './Month'
 import type { Payment } from './MonthlyAccount'
+import type { Reminder } from './Reminder'
 import type { Tag } from './Tag'
 
 /** Port: where the server keeps the accounts of the household. */
@@ -20,6 +21,9 @@ export interface LedgerRecords {
   tags(): Promise<Tag[]>
   /** Before the expenses that use them. */
   saveTags(tags: readonly Tag[]): Promise<void>
+  /** All of them, deleted ones included. */
+  reminders(): Promise<Reminder[]>
+  saveReminders(reminders: readonly Reminder[]): Promise<void>
 }
 
 /** What every device needs to know. */
@@ -29,26 +33,20 @@ export interface LedgerSnapshot {
   payments: Payment[]
   /** Deleted ones included: some expenses may still have them. */
   tags: Tag[]
+  /** Deleted ones included: that is how a device knows that they arrived. */
+  reminders: Reminder[]
 }
 
+/** The expenses are only read when they are not given. */
 export async function takeSnapshot(
-  records: LedgerRecords
+  records: LedgerRecords,
+  expenses?: readonly VersionedExpense[]
 ): Promise<LedgerSnapshot> {
-  return toSnapshot(
-    await records.expenses(),
-    await records.payments(),
-    await records.tags()
-  )
-}
-
-export function toSnapshot(
-  expenses: readonly VersionedExpense[],
-  payments: Payment[],
-  tags: Tag[]
-): LedgerSnapshot {
+  const all = expenses ?? (await records.expenses())
   return {
-    expenses: expenses.filter(({ isDeleted }) => !isDeleted),
-    payments,
-    tags,
+    expenses: all.filter(({ isDeleted }) => !isDeleted),
+    payments: await records.payments(),
+    tags: await records.tags(),
+    reminders: await records.reminders(),
   }
 }

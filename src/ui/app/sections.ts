@@ -1,4 +1,5 @@
 import {
+  Bell,
   CalendarDays,
   ChartColumn,
   type LucideIcon,
@@ -18,5 +19,6 @@ export interface Section {
 export const SECTIONS: readonly Section[] = [
   { href: '/', label: 'Mes', icon: CalendarDays },
   { href: '/graficos', label: 'Gráficos', icon: ChartColumn },
+  { href: '/recordatorios', label: 'Recordatorios', icon: Bell },
   { href: '/ajustes', label: 'Ajustes', icon: Settings },
 ]
