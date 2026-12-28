@@ -1,5 +1,7 @@
-import { CATEGORIES, type CategoryId } from '@/modules/expenses/domain/Category'
+import type { CategoryId } from '@/modules/expenses/domain/Category'
 import { CATEGORY_ICONS } from './categoryIcons'
+import { useCategoryLayout } from './categoryLayout'
+import { labelOf } from './format'
 import Option from './Option'
 
 export default function CategoryField({
@@ -9,11 +11,13 @@ export default function CategoryField({
   value: CategoryId | null
   onChange: (category: CategoryId) => void
 }) {
+  const { order } = useCategoryLayout()
+
   return (
     <fieldset>
       <legend className="mb-1.5 font-medium">Concepto</legend>
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-        {CATEGORIES.map(({ id, label }) => {
+        {order.map((id) => {
           const Icon = CATEGORY_ICONS[id]
           return (
             <Option
@@ -26,7 +30,7 @@ export default function CategoryField({
               className="min-h-12 flex-col py-2 text-sm"
             >
               <Icon aria-hidden className="size-5" />
-              {label}
+              {labelOf(id)}
             </Option>
           )
         })}

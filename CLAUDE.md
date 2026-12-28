@@ -61,6 +61,9 @@ envía la cola y recibe la foto completa del servidor.
 - Las páginas de `src/app/(private)` se guardan en el dispositivo (`src/app/sw.ts`):
   nunca deben llevar datos dentro. Lo que dependa de la fecha o del dispositivo se
   calcula en él. Una página nueva se añade también a `PAGES`, en `src/app/serwist`.
+- El orden de los conceptos y los que están plegados (`CategoryLayout`) son de cada
+  dispositivo: no se envían. Solo afectan a la lista del mes y a elegir concepto; la
+  exportación y los gráficos van en el orden original.
 - Lo que se está viendo (mes, periodo, concepto) va en la dirección. Un parámetro
   nuevo se añade también a `src/app/sw.ts`, o no se abrirá sin conexión.
 
