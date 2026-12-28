@@ -23,7 +23,7 @@ interface ExpenseDialogProps {
   /** The one on screen, where new expenses are expected to go. */
   month: Month
   today: Date
-  onSaved: (month: Month) => void
+  onSaved: (month: Month, category: CategoryId) => void
   onClose: () => void
 }
 
@@ -104,7 +104,7 @@ export default function ExpenseDialog({
       return
     }
     if (payer !== 'comun') localStorage.setItem(LAST_PERSON_KEY, payer)
-    onSaved(chosenMonth)
+    onSaved(chosenMonth, category)
     close()
   }
 

@@ -137,6 +137,11 @@
   @apply bg-action text-on-action inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 font-semibold transition-opacity hover:opacity-85 disabled:opacity-50;
 }
 
+/* For what is not the main thing of the page. */
+@utility button-quiet {
+  @apply text-muted hover:text-ink hover:bg-field inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-2 text-sm font-medium;
+}
+
 @utility button-secondary {
   @apply border-line bg-surface text-ink hover:bg-field inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 font-medium transition-colors disabled:opacity-50;
 }

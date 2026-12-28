@@ -10,9 +10,11 @@ import {
   accountsByMonth,
 } from '@/modules/expenses/domain/accountsByMonth'
 import AddButton from '@/ui/AddButton'
+import { arrangeCategories } from '@/ui/categoryLayout'
 import { useLedger } from '@/ui/ledger/LedgerProvider'
 import Loading from '@/ui/ledger/Loading'
 import CategoryList from './CategoryList'
+import CategorySorter from './CategorySorter'
 import ExpenseDialog from './ExpenseDialog'
 import ExportDialog from './ExportDialog'
 import KeepImporter from './KeepImporter'
@@ -29,6 +31,7 @@ export default function MonthView() {
   // calendar is followed, also when the app stays open for days.
   const selected = Month.parse(useSearchParams().get('mes') ?? '')
   const [editing, setEditing] = useState<Editing | null>(null)
+  const [isSorting, setIsSorting] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
 
   if (!ledger || isLoading) return <Loading />
@@ -65,6 +68,7 @@ export default function MonthView() {
           unsent={new Set(ledger.changes.map(({ expense }) => expense.id))}
           onAdd={(category) => setEditing({ category })}
           onEdit={(expense) => setEditing({ expense })}
+          onSort={() => setIsSorting(true)}
           onExport={() => setIsExporting(true)}
         />
         <KeepImporter key={`note-${month}`} account={account} />
@@ -78,10 +82,15 @@ export default function MonthView() {
           category={'category' in editing ? editing.category : null}
           month={month}
           today={today}
-          onSaved={select}
+          onSaved={(month, category) => {
+            select(month)
+            // So that it can be seen where it went.
+            arrangeCategories().expand([category])
+          }}
           onClose={() => setEditing(null)}
         />
       )}
+      {isSorting && <CategorySorter onClose={() => setIsSorting(false)} />}
       {isExporting && (
         <ExportDialog
           account={account}
