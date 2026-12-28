@@ -69,7 +69,11 @@ export default function ChartsView() {
         {report.countedMonths > 0 && (
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
             {category ? (
-              <TagRanking category={category} spending={report.tags} />
+              <TagRanking
+                category={category}
+                spending={report.tags}
+                taggedCurrentMonth={report.taggedCurrentMonth}
+              />
             ) : period === 'all' ? (
               <YearsByCategory report={report} onSelect={openCategory} />
             ) : (
