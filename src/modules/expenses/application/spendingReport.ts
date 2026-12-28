@@ -69,6 +69,8 @@ export interface SpendingReport extends YearlySpending {
   categories: CategorySpending[]
   /** Largest first. Empty unless it is a category that has used its tags. */
   tags: TagSpending[]
+  /** The month that has used tags but does not count until it ends. */
+  taggedCurrentMonth: Month | null
   /** In total, not per month. */
   paid: Paid
   /** What one has already paid to the other, of everything. */
@@ -101,6 +103,9 @@ export function reportSpending(
           .map(({ amount }) => amount)
       )
     )
+
+  const isTagged: Matches = (expense) =>
+    matches(expense) && tags.some(({ id }) => id === expense.tagId)
 
   return {
     average: history.average(months, matches),
@@ -141,6 +146,12 @@ export function reportSpending(
             counted.flatMap(({ expenses }) => expenses.filter(matches)),
             averageOf
           ),
+    taggedCurrentMonth:
+      months.find(
+        (month) =>
+          history.statusOf(month) === 'current' &&
+          history.expensesOf(month).some(isTagged)
+      ) ?? null,
     paid: {
       carlos: paidBy('carlos'),
       ines: paidBy('ines'),
