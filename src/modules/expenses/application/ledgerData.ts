@@ -1,3 +1,12 @@
+import {
+  InvalidData,
+  readDate,
+  readInteger,
+  readList,
+  readObject,
+  readOneOf,
+  readUuid,
+} from '@/modules/shared/application/readData'
 import { CalendarDate } from '../domain/CalendarDate'
 import { CATEGORIES } from '../domain/Category'
 import type { DeviceLedger, SyncReply } from '../domain/DeviceLedger'
@@ -28,8 +37,6 @@ import { cleanTagName, type Tag } from '../domain/Tag'
  * optional and never change the meaning of the existing ones. A new category or
  * payer stops them from syncing, without losing anything, until they update.
  */
-export class InvalidData extends Error {}
-
 export function syncRequestToData({ changes, tags, reminders }: SyncRequest) {
   return {
     changes: changes.map(changeToData),
@@ -289,41 +296,7 @@ function readSettlement(data: unknown): Settlement {
   }
 }
 
-const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/
-
 const ids = <T>(items: readonly { id: T }[]) => items.map(({ id }) => id)
-
-function readObject(data: unknown): Record<string, unknown> {
-  if (typeof data !== 'object' || data === null) {
-    throw new InvalidData('An object was expected')
-  }
-  return data as Record<string, unknown>
-}
-
-function readList<T>(data: unknown, readItem: (item: unknown) => T): T[] {
-  if (!Array.isArray(data)) throw new InvalidData('A list was expected')
-  return data.map(readItem)
-}
-
-function readOneOf<T>(data: unknown, options: readonly T[]): T {
-  const option = options.find((option) => option === data)
-  if (option === undefined) throw new InvalidData(`Unexpected value: ${data}`)
-  return option
-}
-
-function readUuid(data: unknown): string {
-  if (typeof data !== 'string' || !UUID.test(data)) {
-    throw new InvalidData(`An id was expected: ${data}`)
-  }
-  return data
-}
-
-function readInteger(data: unknown): number {
-  if (!Number.isSafeInteger(data)) {
-    throw new InvalidData(`An integer was expected: ${data}`)
-  }
-  return data as number
-}
 
 function readDay(data: unknown): number {
   const day = readInteger(data)
@@ -340,13 +313,5 @@ function readMonth(data: unknown): Month {
 function readCalendarDate(data: unknown): CalendarDate {
   const date = CalendarDate.parse(String(data))
   if (!date) throw new InvalidData(`A day was expected: ${data}`)
-  return date
-}
-
-function readDate(data: unknown): Date {
-  const date = new Date(String(data))
-  if (Number.isNaN(date.getTime())) {
-    throw new InvalidData(`A date was expected: ${data}`)
-  }
   return date
 }

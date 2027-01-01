@@ -8,13 +8,15 @@ import type { Expense } from '@/modules/expenses/domain/Expense'
 import { Month } from '@/modules/expenses/domain/Month'
 import { PAYERS, type PayerId } from '@/modules/expenses/domain/Payer'
 import { tagOf } from '@/modules/expenses/domain/Tag'
+import AmountField from '@/ui/AmountField'
 import CategoryField from '@/ui/CategoryField'
 import Dialog from '@/ui/Dialog'
 import { formatMonthName } from '@/ui/format'
 import { useLedger } from '@/ui/ledger/LedgerProvider'
 import Option from '@/ui/Option'
 import { PAYER_FILL } from '@/ui/SplitBar'
-import TagField, { type TagChoice } from './TagField'
+import type { TagChoice } from '@/ui/TagPicker'
+import TagField from './TagField'
 
 interface ExpenseDialogProps {
   /** Null to add a new one. */
@@ -131,39 +133,13 @@ export default function ExpenseDialog({
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="mt-5 space-y-5">
-        <div>
-          <label htmlFor="amount" className="mb-1.5 block font-medium">
-            Importe
-          </label>
-          <div className="relative">
-            <input
-              ref={amountInput}
-              id="amount"
-              name="amount"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0,00"
-              defaultValue={expense ? writeAmount(expense) : ''}
-              onChange={() => setError('')}
-              aria-invalid={error !== ''}
-              aria-describedby="expense-error"
-              className="border-line bg-field placeholder:text-muted h-16 w-full rounded-xl border pr-12 pl-4 text-3xl font-bold"
-            />
-            <span
-              aria-hidden
-              className="text-muted absolute inset-y-0 right-4 grid place-items-center text-2xl"
-            >
-              €
-            </span>
-          </div>
-          <p
-            id="expense-error"
-            role="alert"
-            className="text-bad mt-1.5 text-sm empty:hidden"
-          >
-            {error}
-          </p>
-        </div>
+        <AmountField
+          ref={amountInput}
+          // Without sign: refunds have their own checkbox.
+          defaultCents={expense && Math.abs(expense.amount.cents)}
+          error={error}
+          onChange={() => setError('')}
+        />
 
         <CategoryField
           value={category}
@@ -329,10 +305,6 @@ export default function ExpenseDialog({
     </Dialog>
   )
 }
-
-/** Without sign: refunds have their own checkbox. */
-const writeAmount = ({ amount }: Expense) =>
-  Math.abs(amount.toEuros()).toFixed(2).replace('.', ',')
 
 const nameMonth = (month: Month) =>
   formatMonthName(month.toString()).toLowerCase()

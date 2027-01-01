@@ -2,6 +2,7 @@ import 'server-only'
 
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
+import type { MemberId } from '../../domain/Member'
 import { sessionUseCases } from '../container'
 
 export const SESSION_COOKIE = 'session'
@@ -17,14 +18,15 @@ export async function hasSession(): Promise<boolean> {
 /**
  * Like requireSession, for route handlers. It also gives the session a full
  * life again, so an installed app never asks for the password while in use.
+ * Says who it is, or null without a session.
  */
-export async function renewSession(): Promise<boolean> {
+export async function renewSession(): Promise<MemberId | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value
   const renewed = token && (await sessionUseCases().renewSession.execute(token))
-  if (!renewed) return false
+  if (!renewed) return null
 
   await saveSession(renewed.token, renewed.expiresAt)
-  return true
+  return renewed.memberId
 }
 
 /** Call it in every private page and server action. */

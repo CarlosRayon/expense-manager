@@ -2,10 +2,11 @@
 
 import { Eye, EyeOff } from 'lucide-react'
 import { useActionState, useState } from 'react'
-import { logIn } from '@/app/login/actions'
+import { logIn, type LogInState } from '@/app/login/actions'
+import { deviceNotebook } from '@/modules/notebook/infrastructure/device/container'
 
 export default function LoginForm() {
-  const [state, action, isPending] = useActionState(logIn, {})
+  const [state, action, isPending] = useActionState(closeAndLogIn, {})
   const [isVisible, setIsVisible] = useState(false)
   const Icon = isVisible ? EyeOff : Eye
 
@@ -61,4 +62,18 @@ export default function LoginForm() {
       </button>
     </form>
   )
+}
+
+/**
+ * Someone else may be logging in: the private expenses of the last person stay
+ * closed until the server says who it is now.
+ */
+async function closeAndLogIn(state: LogInState, formData: FormData) {
+  try {
+    await deviceNotebook().write.close()
+  } catch (error) {
+    // Without storage there is nothing to close.
+    console.error('Could not close the private expenses', error)
+  }
+  return logIn(state, formData)
 }

@@ -8,7 +8,10 @@ import { formatMonthName } from '@/ui/format'
 interface MonthPickerProps {
   month: string
   currentMonth: string
-  accounts: MonthlyAccount[]
+  /** To say whether each month is settled. */
+  accounts?: MonthlyAccount[]
+  /** The oldest year with something in it. */
+  firstYear?: number
   onSelect: (month: Month) => void
 }
 
@@ -20,7 +23,8 @@ const MONTH_NUMBERS = Array.from({ length: 12 }, (_, index) =>
 export default function MonthPicker({
   month,
   currentMonth,
-  accounts,
+  accounts = [],
+  firstYear = Math.min(...accounts.map(({ month }) => month.year)),
   onSelect,
 }: MonthPickerProps) {
   const [year, number] = month.split('-')
@@ -59,7 +63,7 @@ export default function MonthPicker({
         onChange={(event) => select(`${event.target.value}-${number}`)}
         className="border-line bg-surface h-11 rounded-xl border px-3 text-base font-semibold"
       >
-        {selectableYears(year, currentMonth, accounts).map((option) => (
+        {selectableYears(year, currentMonth, firstYear).map((option) => (
           <option key={option}>{option}</option>
         ))}
       </select>
@@ -98,14 +102,10 @@ function ArrowButton({
 function selectableYears(
   selected: string,
   currentMonth: string,
-  accounts: MonthlyAccount[]
+  firstYear: number
 ): number[] {
   const last = Number(currentMonth.slice(0, 4))
-  const first = Math.min(
-    last - PAST_YEARS,
-    Number(selected),
-    ...accounts.map(({ month }) => month.year)
-  )
+  const first = Math.min(last - PAST_YEARS, Number(selected), firstYear)
   return Array.from({ length: last - first + 1 }, (_, index) => last - index)
 }
 
