@@ -6,14 +6,15 @@ import { useLedger } from './LedgerProvider'
 
 /** Says whether everything is safe on the server or still only here. */
 export default function SyncStatus() {
-  const { ledger, sync } = useLedger()
+  const { ledger, notebook, sync } = useLedger()
   if (!ledger) return null
 
   // Without the conflicts, which wait for a decision.
   const waiting =
     changesToSend(ledger).length +
     ledger.tagChanges.length +
-    ledger.reminderChanges.length
+    ledger.reminderChanges.length +
+    (notebook?.changes.length ?? 0)
   const unsent = waiting > 0 ? ` · ${waiting} sin enviar` : ''
   const [Icon, text] =
     sync === 'offline'

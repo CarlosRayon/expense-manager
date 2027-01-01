@@ -50,6 +50,13 @@
       "when": 1798453917179,
       "tag": "0006_yearly_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798812234625,
+      "tag": "0007_private_expenses",
+      "breakpoints": true
     }
   ]
 }

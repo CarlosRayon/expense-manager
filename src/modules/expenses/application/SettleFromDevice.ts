@@ -2,11 +2,10 @@ import type { Clock } from '@/modules/shared/domain/Clock'
 import { receive } from '../domain/DeviceLedger'
 import type { DeviceLedgerStore } from '../domain/DeviceLedgerStore'
 import {
-  type LedgerServer,
   type ServerProblem,
   ServerUnavailable,
-  type SettleRequest,
-} from '../domain/LedgerServer'
+} from '@/modules/shared/domain/ServerUnavailable'
+import type { LedgerServer, SettleRequest } from '../domain/LedgerServer'
 import type { SyncDevice } from './SyncDevice'
 
 export type SettleResult = 'done' | 'changed' | ServerProblem

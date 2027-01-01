@@ -3,6 +3,7 @@
 import { type PrecacheEntry, Serwist } from 'serwist'
 import { SYNC_TAG } from '@/modules/expenses/infrastructure/device/backgroundSync'
 import { deviceUseCases } from '@/modules/expenses/infrastructure/device/container'
+import { deviceNotebook } from '@/modules/notebook/infrastructure/device/container'
 
 declare const self: ServiceWorkerGlobalScope & {
   __SW_MANIFEST: (PrecacheEntry | string)[] | undefined
@@ -20,7 +21,7 @@ const serwist = new Serwist({
   precacheOptions: {
     cleanupOutdatedCaches: true,
     // What is being looked at. The page is the same, and it reads it by itself.
-    ignoreURLParametersMatching: [/^(mes|periodo|concepto)$/],
+    ignoreURLParametersMatching: [/^(mes|periodo|concepto|por)$/],
     navigateFallback: '/',
     navigateFallbackAllowlist: [/^\/(\?.*)?$/],
     plugins: [
@@ -44,9 +45,12 @@ self.addEventListener('sync', (event) => {
 })
 
 async function sendWaiting() {
-  const result = await deviceUseCases().syncDevice.execute()
+  const results = await Promise.all([
+    deviceUseCases().syncDevice.execute(),
+    deviceNotebook().sync.execute(),
+  ])
   // The browser tries again later when this fails.
-  if (result === 'offline') throw new Error('Still offline')
+  if (results.includes('offline')) throw new Error('Still offline')
 }
 
 serwist.addEventListeners()

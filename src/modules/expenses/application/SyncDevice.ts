@@ -2,10 +2,10 @@ import type { Clock } from '@/modules/shared/domain/Clock'
 import { changesToSend, receive } from '../domain/DeviceLedger'
 import type { DeviceLedgerStore } from '../domain/DeviceLedgerStore'
 import {
-  type LedgerServer,
   type ServerProblem,
   ServerUnavailable,
-} from '../domain/LedgerServer'
+} from '@/modules/shared/domain/ServerUnavailable'
+import type { LedgerServer } from '../domain/LedgerServer'
 
 export type SyncResult = 'synced' | ServerProblem
 

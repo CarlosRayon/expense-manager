@@ -3,9 +3,9 @@ import { PGlite } from '@electric-sql/pglite'
 import { drizzle } from 'drizzle-orm/pglite'
 import { migrate } from 'drizzle-orm/pglite/migrator'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { InvalidData } from '@/modules/shared/application/readData'
 import { ChangeExpenses } from './application/ChangeExpenses'
 import {
-  InvalidData,
   readSettleReply,
   readSettleRequest,
   readSyncReply,
@@ -29,11 +29,11 @@ import {
   currentTags,
 } from './domain/DeviceLedger'
 import type { Expense } from './domain/Expense'
-import {
-  type LedgerServer,
-  ServerUnavailable,
-  type SettleRequest,
-  type SyncRequest,
+import { ServerUnavailable } from '@/modules/shared/domain/ServerUnavailable'
+import type {
+  LedgerServer,
+  SettleRequest,
+  SyncRequest,
 } from './domain/LedgerServer'
 import { Money } from './domain/Money'
 import { Month } from './domain/Month'
