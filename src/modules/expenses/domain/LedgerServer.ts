@@ -31,11 +31,3 @@ export interface LedgerServer {
   sync(request: SyncRequest): Promise<SyncReply>
   settle(request: SettleRequest): Promise<SettleReply>
 }
-
-export type ServerProblem = 'offline' | 'logged-out' | 'failed'
-
-export class ServerUnavailable extends Error {
-  constructor(readonly problem: ServerProblem) {
-    super(`The server is not available: ${problem}`)
-  }
-}

@@ -4,7 +4,10 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { SECTIONS } from './sections'
 
-/** A bar at the bottom on phones, and part of the header on wider screens. */
+/**
+ * A bar at the bottom on phones, only with icons, and part of the header on
+ * wider screens.
+ */
 export default function MainMenu() {
   const pathname = usePathname()
 
@@ -22,12 +25,12 @@ export default function MainMenu() {
                 href={href}
                 prefetch
                 aria-current={isCurrent ? 'page' : undefined}
-                className="group text-muted hover:text-ink aria-[current]:text-ink md:aria-[current]:bg-field flex h-full flex-col items-center justify-center gap-0.5 text-xs aria-[current]:font-semibold md:min-h-11 md:flex-row md:gap-2 md:rounded-xl md:px-4 md:text-base"
+                className="group text-muted hover:text-ink aria-[current]:text-ink md:aria-[current]:bg-field relative flex h-full items-center justify-center aria-[current]:font-semibold md:min-h-11 md:gap-2 md:rounded-xl md:px-4 md:text-base"
               >
-                <span className="group-aria-[current]:bg-canvas group-aria-[current]:border-line grid h-8 w-14 place-items-center rounded-full border border-transparent md:size-auto md:border-0 md:group-aria-[current]:bg-transparent">
-                  <Icon aria-hidden className="size-5 md:size-4" />
+                <span className="group-aria-[current]:bg-canvas group-aria-[current]:border-line grid h-10 w-14 place-items-center rounded-full border border-transparent md:size-auto md:border-0 md:group-aria-[current]:bg-transparent">
+                  <Icon aria-hidden className="size-6 md:size-4" />
                 </span>
-                {label}
+                <span className="sr-only md:not-sr-only">{label}</span>
               </Link>
             </li>
           )

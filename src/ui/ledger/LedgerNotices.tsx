@@ -1,13 +1,11 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { countWaiting } from '@/modules/expenses/domain/DeviceLedger'
 import { useLedger } from './LedgerProvider'
 
 /** Problems that need the user to do something. */
 export default function LedgerNotices() {
-  const { ledger, sync, isBroken } = useLedger()
-  const isSending = ledger !== null && countWaiting(ledger) > 0
+  const { ledger, waiting, sync, isBroken } = useLedger()
 
   if (isBroken) {
     return (
@@ -21,7 +19,7 @@ export default function LedgerNotices() {
     return (
       <Notice>
         Tu sesión ha caducado.{' '}
-        {isSending && 'Tus cambios siguen en este dispositivo. '}
+        {waiting > 0 && 'Tus cambios siguen en este dispositivo. '}
         <a href="/login" className="font-semibold underline">
           Vuelve a entrar
         </a>{' '}

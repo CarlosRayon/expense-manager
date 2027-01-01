@@ -5,6 +5,7 @@ const PAGES = [
   '/',
   '/graficos',
   '/recordatorios',
+  '/privado',
   '/ajustes',
   '/ajustes/etiquetas',
 ]

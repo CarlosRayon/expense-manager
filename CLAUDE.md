@@ -24,6 +24,9 @@ src/app, src/ui, src/proxy.ts          entrega (Next.js y React)
   un gasto: no suma en ningún sitio. Un día sin hora es un `CalendarDate`, no un `Date`.
   Los de cada año (`isYearly`) se guardan una sola vez y no se copian: las fechas que
   tocan se calculan (`currentOccurrence`).
+- Los gastos privados (`src/modules/notebook`) son de una sola persona y no tienen nada
+  que ver con los comunes: no cuentan en el mes, la deuda, las medias, los gráficos ni la
+  exportación. No tienen concepto. Su etiqueta es el propio nombre (`tag`), no un `Tag`.
 - El dinero se maneja con `Money` (céntimos enteros), nunca con decimales.
 - Al leer una nota nada se descarta en silencio: lo dudoso se avisa (`issues`).
 - Todas las rutas son privadas por defecto (`src/proxy.ts`). Además, cada página y
@@ -54,6 +57,10 @@ envía la cola y recibe la foto completa del servidor.
 - Los gastos fijos (`isRecurring`) los copia al mes nuevo solo el servidor, al
   sincronizar (`missingCopies`). El `id` de la copia sale del gasto del mes
   anterior, así que nunca se repite. Los meses pasados no cambian.
+- Los gastos privados se sincronizan aparte (`/api/notebook`) y gana el último en llegar. De
+  quién son lo dice la sesión, nunca la petición. Cada persona tiene su libreta en el
+  dispositivo (`DeviceNotebooks`): al entrar se cierra hasta que el servidor dice quién es.
+  Nunca los añadas a `/api/sync`, que es igual para los dos, ni su contenido a un error.
 - Pagar un mes exige conexión y que la deuda sea la que se ve en pantalla.
 - Una app instalada puede ir varias versiones por detrás: `/api/*` y
   `ledgerData.ts` deben seguir entendiendo lo que enviaban las anteriores. Desde
@@ -80,7 +87,7 @@ envía la cola y recibe la foto completa del servidor.
 - Exportar un mes (`monthCsv.ts`, `monthImage.ts`) se hace en el dispositivo, para
   que funcione sin conexión.
 - Una carpeta por sección en `src/ui/<sección>`. El menú sale de `SECTIONS`
-  (`src/ui/app/sections.ts`): barra inferior en el móvil y cabecera en escritorio.
+  (`src/ui/app/sections.ts`): barra inferior en el móvil (solo iconos) y cabecera en escritorio.
 
 ## Datos
 

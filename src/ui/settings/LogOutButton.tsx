@@ -2,15 +2,13 @@
 
 import { LogOut } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { countWaiting } from '@/modules/expenses/domain/DeviceLedger'
 import { useLedger } from '@/ui/ledger/LedgerProvider'
 
 export default function LogOutButton() {
   const router = useRouter()
-  const { ledger, forget } = useLedger()
+  const { waiting, forget } = useLedger()
 
   const handleClick = async () => {
-    const waiting = ledger ? countWaiting(ledger) : 0
     const question =
       waiting > 0
         ? 'Hay cambios sin enviar y se perderán. ¿Cerrar sesión de todas formas?'
